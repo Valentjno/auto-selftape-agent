@@ -15,9 +15,11 @@
   (in `models/registry.yaml`; checked by `auto-selftape models verify`).
 - Vendored architecture: the network implementation in
   `src/auto_selftape_agent/matting/_modnet_arch.py` is adapted from the
-  upstream Apache-2.0 MODNet implementation (see that module's header
-  for attribution and local adaptations). The upstream licence text is
-  preserved with the vendored code.
+  upstream Apache-2.0 MODNet implementation. That module's header carries
+  the notice "Copyright the MODNet authors. Licensed under the Apache
+  License, Version 2.0 — see the repository LICENSE file", plus attribution
+  and local adaptations; the full Apache-2.0 licence text is the
+  repository `LICENSE` (the same licence covering this project's code).
 
 ## ViTMatte-S / SAM2 (disabled placeholders)
 

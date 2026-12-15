@@ -149,8 +149,15 @@ class MODNetAdapter:
 
         try:
             state = torch.load(checkpoint, map_location=resolved, weights_only=True)
-        except TypeError:  # very old torch without weights_only kwarg
-            state = torch.load(checkpoint, map_location=resolved)
+        except TypeError as exc:
+            # Never fall back to unrestricted pickle loading: on torch
+            # without weights_only support this surfaces as TypeError.
+            raise RuntimeError(
+                f"checkpoint {checkpoint} could not be loaded with weights_only=True "
+                f"({exc}); the checkpoint or installed torch is incompatible -- "
+                "upgrade torch to >= 2.0 (weights_only loading is required; "
+                "unrestricted pickle fallback is not supported)"
+            ) from exc
         if not isinstance(state, dict):
             raise RuntimeError(
                 f"checkpoint {checkpoint} does not contain a state_dict "

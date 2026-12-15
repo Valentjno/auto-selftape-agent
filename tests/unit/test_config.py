@@ -81,6 +81,26 @@ def test_look_config_rejects_out_of_range_values() -> None:
         LookConfig(light_direction="diagonal")  # type: ignore[arg-type]
 
 
+def test_look_config_rejects_kelvin_and_shadow_blur_out_of_bounds() -> None:
+    with pytest.raises(ValidationError):
+        LookConfig(color_temperature_kelvin=0)
+    with pytest.raises(ValidationError):
+        LookConfig(color_temperature_kelvin=20000)
+    with pytest.raises(ValidationError):
+        LookConfig(color_temperature_kelvin=3199)
+    with pytest.raises(ValidationError):
+        LookConfig(color_temperature_kelvin=9001)
+    with pytest.raises(ValidationError):
+        LookConfig(shadow_blur=-1)
+    with pytest.raises(ValidationError):
+        LookConfig(shadow_blur=101)
+    # Boundary values are accepted.
+    assert LookConfig(color_temperature_kelvin=3200).color_temperature_kelvin == 3200
+    assert LookConfig(color_temperature_kelvin=9000).color_temperature_kelvin == 9000
+    assert LookConfig(shadow_blur=0).shadow_blur == 0
+    assert LookConfig(shadow_blur=100).shadow_blur == 100
+
+
 def test_presets_carry_pinned_values() -> None:
     professional = _load_preset("professional")
     assert professional.preset == "professional"

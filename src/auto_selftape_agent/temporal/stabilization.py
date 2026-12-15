@@ -28,7 +28,7 @@ forward preserves genuine motion deltas, which this metric counts.
 Caveat for Task 8: strength 0.7 adds roughly two frames of lag on fast
 motion (the variation/drift metrics do not measure lag), so the demo
 inspection must eyeball fast hands; ``temporal_strength`` stays user
-tunable (Settings default 0.5 per the pinned interface).
+tunable (Settings default 0.7, per the Task 8 ruling).
 """
 
 from collections.abc import Iterable, Iterator

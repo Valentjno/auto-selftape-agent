@@ -253,6 +253,29 @@ def test_adapter_rejects_non_fp32_precision() -> None:
         MODNetAdapter(precision="fp16")
 
 
+def test_adapter_load_typeerror_raises_runtimeerror_weights_only_once(
+    tmp_path, monkeypatch
+) -> None:
+    import torch
+
+    ckpt = tmp_path / "fake.ckpt"
+    ckpt.write_bytes(b"fake")
+    calls = []
+
+    def fake_load(*args, **kwargs):
+        calls.append((args, kwargs))
+        raise TypeError("weights_only keyword not supported (old torch)")
+
+    monkeypatch.setattr(torch, "load", fake_load)
+    adapter = MODNetAdapter()
+    with pytest.raises(RuntimeError) as ei:
+        adapter.load(ckpt, "cpu")
+    assert "weights_only" in str(ei.value)
+    assert ei.value.__cause__ is not None
+    assert len(calls) == 1
+    assert calls[0][1].get("weights_only") is True
+
+
 def test_adapter_predict_before_load_raises() -> None:
     adapter = MODNetAdapter()
     assert adapter.model is None

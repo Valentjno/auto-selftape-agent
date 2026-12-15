@@ -6,9 +6,11 @@
   (upstream `LICENSE` covers code and pretrained models).
 - The network implementation vendored in
   `src/auto_selftape_agent/matting/_modnet_arch.py` is adapted from the
-  upstream Apache-2.0 implementation; attribution and local adaptations
-  are recorded in that module's header, and the upstream licence text is
-  preserved with the vendored code.
+  upstream Apache-2.0 implementation; that module's header carries
+  "Copyright the MODNet authors. Licensed under the Apache License,
+  Version 2.0 — see the repository LICENSE file" plus attribution and
+  local adaptations, and the full Apache-2.0 text is the repository
+  `LICENSE`.
 - Checkpoint `modnet_portrait.ckpt` (upstream
   `modnet_photographic_portrait_matting.ckpt`, Drive file id
   `1mcr7ALciuAsHCpLnrtG_eop5-EYhbCmz`) is **not** distributed in this

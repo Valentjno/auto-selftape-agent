@@ -19,8 +19,9 @@ the look in words ("warm rim light from the right").
   altered.
 - Natural-language looks: `--prompt` maps words to a validated
   `LookConfig` (no LLM involved).
-- Audio preserved by stream copy; JSON run report + diagnostics PNGs and
-  an alpha-preview video for every run.
+- Audio preserved by stream copy; JSON run report + diagnostics PNGs for
+  every run, plus an alpha-preview video in diagnostics/demo runs
+  (`--diagnostics`).
 - CUDA with an automatic OOM fallback (halve inference size → CPU), and
   an empty-mask guard that refuses to emit an empty-subject video.
 

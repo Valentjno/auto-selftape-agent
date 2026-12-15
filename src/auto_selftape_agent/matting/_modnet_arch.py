@@ -2,6 +2,9 @@
 
 Attribution
 -----------
+Copyright the MODNet authors. Licensed under the Apache License,
+Version 2.0 — see the repository ``LICENSE`` file for the full text.
+
 This module is adapted from the official MODNet implementation in
 ``src/models/modnet.py`` and ``src/models/backbones/`` of
 https://github.com/ZHKKKe/MODNet (Keke Zhang et al.), released under the
