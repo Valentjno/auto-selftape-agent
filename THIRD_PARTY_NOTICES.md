@@ -1,0 +1,32 @@
+# Third-party notices
+
+## MODNet (matting model + vendored architecture)
+
+- Upstream: <https://github.com/ZHKKKe/MODNet> — **Apache License 2.0**
+  (upstream `LICENSE` covers code and pretrained models).
+- The network implementation vendored in
+  `src/auto_selftape_agent/matting/_modnet_arch.py` is adapted from the
+  upstream Apache-2.0 implementation; attribution and local adaptations
+  are recorded in that module's header, and the upstream licence text is
+  preserved with the vendored code.
+- Checkpoint `modnet_portrait.ckpt` (upstream
+  `modnet_photographic_portrait_matting.ckpt`, Drive file id
+  `1mcr7ALciuAsHCpLnrtG_eop5-EYhbCmz`) is **not** distributed in this
+  repository; it is downloaded separately and verified against
+  `models/registry.yaml` (SHA-256
+  `7c22235f0925deba15d4d63e53afcb654c47055bbcd98f56e393ab2584007ed8`).
+
+## Pexels demo video (not bundled)
+
+The demo clip (Pexels 4994144) is **not** part of this repository: it is
+downloaded manually from <https://www.pexels.com/video/man-sitting-while-talking-4994144/>
+under the [Pexels Licence](https://www.pexels.com/license/) and placed
+in the git-ignored `examples/input/`. No stock media is redistributed
+here.
+
+## Major dependencies
+
+PyTorch/torchvision (BSD-style), OpenCV (`opencv-python-headless`),
+NumPy, Pillow, pydantic, PyYAML, Typer/rich, tqdm, httpx, pytest, ruff —
+each under its own licence; see `pyproject.toml` for the pinned set.
+ffmpeg/ffprobe are external system tools invoked via subprocess.

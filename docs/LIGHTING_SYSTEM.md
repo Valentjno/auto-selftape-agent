@@ -94,3 +94,22 @@ exact, `alpha ≡ 1` → foreground exact.
   by nearest-frame stepping (`floor(i · src_fps/fps)`), loop when shorter
   than the requested duration, trim when longer; the frame count is always
   exactly `ceil(fps · duration)`.
+
+## Prompt mapping (summary — see PROMPT_GUIDE.md)
+
+`lighting.prompt_parser` maps natural language onto exactly the
+`LookConfig` parameters above — deterministically, no LLM/generative
+model. Headline rules (full rule table + worked IT/EN/ES examples in
+[`PROMPT_GUIDE.md`](PROMPT_GUIDE.md)):
+
+- A preset word (`cinematic`, `dramatic`, …) in the prompt replaces the
+  base look entirely; explicit adjustments then apply on top.
+- Direction words set `light_direction` (`left`/`right`/`frontal`/`high`).
+- Warm/cool words shift `color_temperature_kelvin` accumulatively
+  (descriptors of the *background* alone never shift kelvin).
+- Key/fill/rim/shadow/spotlight/vignette phrases adjust the matching
+  strengths; negations (`no rim`) win over positive mentions.
+- Intensity phrases set `dramatic_intensity` (0–100, clamped with a
+  warning); `--intensity` on the CLI overrides it after the prompt.
+- Unrecognised instructions are dropped with a warning recorded in the
+  run report — prompt text itself is never passed downstream.

@@ -126,11 +126,16 @@ class MODNetAdapter:
 
     def load(self, checkpoint: Path, device: str) -> None:
         """Load a MODNet checkpoint (``module.`` prefix stripped), eval mode."""
-        import torch
-
         checkpoint = Path(checkpoint)
         if not checkpoint.is_file():
             raise FileNotFoundError(f"MODNet checkpoint not found: {checkpoint}")
+        try:
+            import torch
+        except ImportError as exc:
+            raise RuntimeError(
+                "PyTorch is not installed; install the AI extra "
+                "(scripts/install_wsl.sh or pip install -e '.[ai]')"
+            ) from exc
         resolved = torch.device(device)
         if resolved.type == "cuda" and not torch.cuda.is_available():
             raise RuntimeError(
@@ -190,11 +195,11 @@ class MODNetAdapter:
         upstream), run in FP32 under ``torch.inference_mode()``, and the
         matte is resized back bilinearly, clipped to ``[0, 1]``.
         """
+        if self._model is None:
+            raise RuntimeError("MODNetAdapter is not loaded; call load(checkpoint, device) first")
         import torch
         import torch.nn.functional as F
 
-        if self._model is None:
-            raise RuntimeError("MODNetAdapter is not loaded; call load(checkpoint, device) first")
         frame = np.asarray(frame_rgb)
         if frame.ndim != 3 or frame.shape[2] != 3:
             raise ValueError(f"frame_rgb must be HxWx3 RGB, got shape {frame.shape}")
