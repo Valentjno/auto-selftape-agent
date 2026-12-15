@@ -123,6 +123,62 @@ def test_cli_benchmark_smoke_synthetic(tmp_path, monkeypatch):
     assert "10" in result.output
 
 
+def test_cli_run_unknown_preset_clean_error(tmp_path):
+    result = runner.invoke(
+        app,
+        [
+            "run",
+            "--input",
+            str(tmp_path / "i.mp4"),
+            "--output",
+            str(tmp_path / "o.mp4"),
+            "--preset",
+            "doesnotexist",
+        ],
+    )
+    assert result.exit_code == 1
+    assert "Error:" in result.output
+    assert "Traceback" not in result.output
+
+
+def test_cli_run_missing_settings_file_clean_error(tmp_path):
+    result = runner.invoke(
+        app,
+        [
+            "run",
+            "--input",
+            str(tmp_path / "i.mp4"),
+            "--output",
+            str(tmp_path / "o.mp4"),
+            "--settings-file",
+            str(tmp_path / "missing.yaml"),
+        ],
+    )
+    assert result.exit_code == 1
+    assert "Error:" in result.output
+    assert "Traceback" not in result.output
+
+
+def test_cli_run_malformed_settings_yaml_clean_error(tmp_path):
+    bad = tmp_path / "bad.yaml"
+    bad.write_text("processing: [unclosed\n", encoding="utf-8")
+    result = runner.invoke(
+        app,
+        [
+            "run",
+            "--input",
+            str(tmp_path / "i.mp4"),
+            "--output",
+            str(tmp_path / "o.mp4"),
+            "--settings-file",
+            str(bad),
+        ],
+    )
+    assert result.exit_code == 1
+    assert "Error:" in result.output
+    assert "Traceback" not in result.output
+
+
 def test_temporal_default_is_07():
     assert Settings().processing.temporal_strength == pytest.approx(0.7)
     loaded = load_settings(

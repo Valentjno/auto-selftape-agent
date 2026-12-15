@@ -14,7 +14,10 @@ input.mp4
   -> stream: iter_frames (RGB) -> adapter.predict_alpha -> refine_alpha
      -> temporal.stabilize_masks (causal EMA)
      -> lighting.apply_look(frame, bg_frame, stable_alpha, look)
-     -> video.writer.write_video to a temp mp4
+     -> rendering.encoder.encode_frames to a temp mp4 (raw RGB piped to
+        ffmpeg libx264, CRF 18, yuv420p; odd sizes padded to even;
+        OpenCV mp4v fallback only if libx264 is unavailable, recorded
+        in the report fallbacks)
   -> rendering.encoder.encode_output: mux input audio (stream copy) or
      move temp into place
   -> rendering.report.write_report: <output>.mp4.report.json

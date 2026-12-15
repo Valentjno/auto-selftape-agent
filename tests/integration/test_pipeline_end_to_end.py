@@ -53,6 +53,7 @@ def test_pipeline_end_to_end_real_modnet(tmp_path):
 
     assert out.is_file()
     info = probe_video(out)
+    assert info.codec == "h264"
     assert (info.width, info.height) == (inp.width, inp.height)
     assert info.fps == pytest.approx(inp.fps, abs=0.1)
     assert info.duration_s == pytest.approx(inp.duration_s, abs=0.15)

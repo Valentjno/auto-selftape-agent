@@ -31,12 +31,11 @@ from auto_selftape_agent.quality.checks import subject_fraction
 from auto_selftape_agent.quality.diagnostics import save_diagnostics
 from auto_selftape_agent.quality.metrics import fractions_to_empty_ratio
 from auto_selftape_agent.refinement.alpha import refine_alpha
-from auto_selftape_agent.rendering.encoder import encode_output
+from auto_selftape_agent.rendering.encoder import encode_frames, encode_output
 from auto_selftape_agent.rendering.report import PIPELINE_VERSION, report_path_for, write_report
 from auto_selftape_agent.temporal import stabilize_masks
 from auto_selftape_agent.video.probe import probe_video
 from auto_selftape_agent.video.reader import iter_frames
-from auto_selftape_agent.video.writer import write_video
 
 if TYPE_CHECKING:
     from auto_selftape_agent.settings import Settings
@@ -214,7 +213,9 @@ def run_pipeline(
     saved_diag_indices: set[int] = set()
     last_frame_data: dict | None = None
 
-    # Optional alpha-preview writer (greyscale refined alphas).
+    # Optional alpha-preview writer (greyscale refined alphas). Diagnostics
+    # only: this preview stays OpenCV mp4v; the SHIPPED video is H.264 via
+    # rendering.encoder.encode_frames (libx264 CRF 18).
     preview_writer = None
     preview_path = diag_dir / "alpha_preview.mp4"
     if diagnostics:
@@ -390,7 +391,17 @@ def run_pipeline(
             preview_writer.release()
 
     try:
-        write_video(_composite_generator(), float(info.fps), (info.width, info.height), temp_path)
+        # Shipped video: H.264 (libx264 CRF 18) via encoder.encode_frames;
+        # it returns True only when libx264 is unavailable and the OpenCV
+        # mp4v fallback was used instead (recorded in the report fallbacks).
+        fell_back_to_mp4v = encode_frames(
+            _composite_generator(),
+            temp_path,
+            fps=float(info.fps),
+            size=(info.width, info.height),
+        )
+        if fell_back_to_mp4v:
+            fallbacks.append("libx264 unavailable in ffmpeg; fell back to OpenCV mp4v encode")
     except Exception as exc:
         _cleanup_preview()
         if progress_bar is not None:

@@ -42,7 +42,9 @@ The demo input is a Pexels clip you download manually — see
 ```
 probe -> device/model/checkpoint -> predict (MODNet) -> refine
       -> temporal EMA stabilize -> apply_look (composite + grade)
-      -> encode + mux audio -> report + diagnostics
+      -> encode H.264 (libx264 CRF 18; OpenCV mp4v only as a reported
+         fallback, and for the diagnostics-only alpha preview)
+      -> mux audio -> report + diagnostics
 ```
 
 Details: `docs/ARCHITECTURE.md` (including why EMA won over optical

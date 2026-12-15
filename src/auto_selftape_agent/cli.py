@@ -434,9 +434,7 @@ def run(
             diagnostics=diagnostics,
             progress=True,
         )
-    except _PipelineError as exc:
-        _cli_fail(str(exc))
-    except ValueError as exc:
+    except (_PipelineError, ValueError, OSError, yaml.YAMLError) as exc:
         _cli_fail(str(exc))
     console = Console()
     console.print(f"Output: {output_path}")
@@ -495,9 +493,7 @@ def demo(
     preset = cfg.get("preset", "cinematic")
     try:
         _agent.run_job(inp, out, preset=str(preset), diagnostics=True)
-    except _PipelineError as exc:
-        _cli_fail(str(exc))
-    except ValueError as exc:
+    except (_PipelineError, ValueError, OSError, yaml.YAMLError) as exc:
         _cli_fail(str(exc))
 
     stage = out.parent
@@ -636,7 +632,7 @@ def benchmark(
     start = time.perf_counter()
     try:
         report = _agent.run_job(clip, out, diagnostics=False)
-    except _PipelineError as exc:
+    except (_PipelineError, ValueError, OSError, yaml.YAMLError) as exc:
         _cli_fail(str(exc))
     elapsed = time.perf_counter() - start
     processed_fps = report.frames_processed / elapsed if elapsed > 0 else 0.0
