@@ -11,8 +11,13 @@
 #   * Python must be >= 3.11 and < 3.13; otherwise stop with a clear message.
 #
 # Idempotent: safe to re-run. An existing working CUDA PyTorch in .venv is
-# kept; torch is installed only if missing/broken (no CUDA). The torch
-# wheel index defaults to cu124 and can be overridden with TORCH_INDEX_URL.
+# kept; torch is installed only if missing/broken (no CUDA), and then it is
+# FORCE-reinstalled from the torch index (a plain `pip install` could leave
+# an unsuitable CPU torch build claiming to satisfy the requirement). The
+# torch wheel index defaults to cu124 and can be overridden with
+# TORCH_INDEX_URL. After installation the result is verified: with a GPU
+# present (nvidia-smi works) CUDA PyTorch must work or the script fails
+# loudly; without a GPU an importable CPU torch is accepted with a warning.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -39,9 +44,13 @@ fi
 python3 --version
 
 echo "==> Checking GPU / ffmpeg visibility (informational, never installs drivers) ..."
+GPU_PRESENT=0
 if command -v nvidia-smi >/dev/null 2>&1; then
-    nvidia-smi --query-gpu=name,memory.total --format=csv,noheader 2>/dev/null \
-        || echo "WARNING: nvidia-smi found but querying it failed; CUDA may be unavailable (CPU fallback)."
+    if nvidia-smi --query-gpu=name,memory.total --format=csv,noheader 2>/dev/null; then
+        GPU_PRESENT=1
+    else
+        echo "WARNING: nvidia-smi found but querying it failed; CUDA may be unavailable (CPU fallback)."
+    fi
 else
     echo "WARNING: nvidia-smi not found in WSL. Expected: Windows NVIDIA driver exposed to WSL2."
     echo "         Continuing anyway: CPU fallback will be used if CUDA is unavailable."
@@ -82,9 +91,36 @@ echo "==> Checking for a working CUDA PyTorch in .venv ..."
 if "${PY}" -c 'import torch, torchvision; assert torch.cuda.is_available()' 2>/dev/null; then
     echo "    Working CUDA PyTorch already present; keeping it (no reinstall)."
 else
-    echo "    No working CUDA PyTorch found; installing torch/torchvision from: ${TORCH_INDEX_URL}"
+    # Force-reinstall: a plain `pip install torch` can be satisfied by an
+    # existing CPU/unsuitable build and silently leave CUDA broken.
+    echo "    No working CUDA PyTorch found; force-reinstalling torch/torchvision from: ${TORCH_INDEX_URL}"
+    if [ "${GPU_PRESENT}" -eq 0 ]; then
+        echo "    WARNING: no GPU detected (nvidia-smi unavailable/failing); the CUDA wheel will"
+        echo "             still be installed, but a CPU torch is acceptable on this machine."
+    fi
     echo "    (override with e.g. TORCH_INDEX_URL=https://download.pytorch.org/whl/cu121 bash scripts/install_wsl.sh)"
-    "${PIP}" install --index-url "${TORCH_INDEX_URL}" torch torchvision
+    "${PIP}" install --force-reinstall --index-url "${TORCH_INDEX_URL}" torch torchvision
+fi
+
+echo "==> Verifying PyTorch after installation ..."
+if "${PY}" -c 'import torch, torchvision; assert torch.cuda.is_available()' 2>/dev/null; then
+    echo "    CUDA PyTorch verified working."
+elif [ "${GPU_PRESENT}" -eq 1 ]; then
+    echo "ERROR: a GPU is present (nvidia-smi works) but PyTorch CUDA is still unavailable" >&2
+    echo "       after reinstalling from ${TORCH_INDEX_URL}." >&2
+    echo "       Check that TORCH_INDEX_URL matches your Windows driver/CUDA capability and" >&2
+    echo "       that torch.cuda.is_available() is True in .venv (import torch; print(torch.cuda.is_available()))." >&2
+    echo "       This script will not install a Linux NVIDIA driver; fix the Windows driver" >&2
+    echo "       exposure to WSL2 or pick a different TORCH_INDEX_URL, then re-run." >&2
+    exit 1
+elif "${PY}" -c 'import torch, torchvision' 2>/dev/null; then
+    echo "WARNING: no GPU detected and PyTorch CUDA is unavailable; continuing with the" >&2
+    echo "         importable CPU PyTorch (CPU fallback). The doctor report will show the details." >&2
+else
+    echo "ERROR: torch/torchvision are still not importable after reinstalling from" >&2
+    echo "       ${TORCH_INDEX_URL}. Check the pip output above and your network/index," >&2
+    echo "       then re-run this script." >&2
+    exit 1
 fi
 
 echo "==> Installing project (editable, base + dev) ..."
