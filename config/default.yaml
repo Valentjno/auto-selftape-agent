@@ -1,0 +1,34 @@
+# Packaged defaults for auto-selftape-agent.
+# This mirrors config/user_settings.example.yaml (the file users copy to
+# config/user_settings.yaml and edit). Look fields omitted here fall back to
+# the LookConfig defaults in src/auto_selftape_agent/lighting/config.py.
+app:
+  name: auto-selftape-agent
+  version: "0.1.0"
+processing:
+  device: auto
+  precision: fp32
+  max_long_edge: 768
+  batch_size: 1
+  preserve_audio: true
+  preserve_original_subject: true
+background:
+  mode: image
+  default_asset: assets/backgrounds/default_studio.png
+  fit: cover
+  blur: 0.0
+look:
+  preset: professional
+  dramatic_intensity: 35
+  key_light_strength: 0.55
+  fill_light_strength: 0.30
+  rim_light_strength: 0.10
+  shadow_opacity: 0.25
+  spotlight_strength: 0.15
+  vignette_strength: 0.10
+  color_temperature_kelvin: 5600
+models:
+  primary_matting: modnet
+  refinement: none
+  tracking: none
+  model_directory: models

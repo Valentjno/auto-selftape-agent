@@ -2,9 +2,10 @@
 
 Local AI-powered background replacement and cinematic relighting for self-tape videos.
 
-> **Status:** Phase 0 — repository created. Implementation has not started yet.
-> The full, task-by-task plan is in [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md).
-> There is no runnable code, no model download, and no demo asset in this commit yet.
+> **Status:** Task 1 complete — project scaffold, settings/config, and the
+> `auto-selftape doctor` hardware report are runnable. The full, task-by-task
+> plan is in [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md).
+> There is no model download or video processing yet (Tasks 2–8).
 
 ## What this project will be
 
@@ -19,12 +20,17 @@ Local AI-powered background replacement and cinematic relighting for self-tape v
 See `IMPLEMENTATION_PLAN.md` for the architecture, file map, phases,
 quality priorities, and v0.1.0 acceptance criteria.
 
-## Planned quick start (not available yet)
+## Quick start (available now)
 
 ```bash
 bash scripts/install_wsl.sh
 source .venv/bin/activate
 auto-selftape doctor
+```
+
+Planned (later tasks):
+
+```bash
 auto-selftape models download
 auto-selftape run --input input.mp4 --output output.mp4
 ```

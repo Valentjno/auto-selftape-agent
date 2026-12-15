@@ -1,0 +1,15 @@
+# Audition variant: gentle, frontal, background stays clean (no vignette,
+# no spotlight, no background blur) so casting reviewers see a plain frame.
+preset: audition
+dramatic_intensity: 20
+key_light_strength: 0.50
+fill_light_strength: 0.40
+rim_light_strength: 0.05
+shadow_opacity: 0.15
+shadow_blur: 12
+spotlight_strength: 0.0
+vignette_strength: 0.0
+color_temperature_kelvin: 5600
+light_direction: frontal
+background_blur: 0.0
+subject_color_match: 0.0

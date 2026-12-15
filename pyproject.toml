@@ -1,0 +1,55 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "auto-selftape-agent"
+version = "0.1.0"
+description = "Local AI-powered background replacement and cinematic relighting for self-tape videos (WSL2-first)"
+readme = "README.md"
+requires-python = ">=3.11,<3.13"
+license = { text = "Apache-2.0" }
+dependencies = [
+    "typer>=0.12",
+    "rich>=13",
+    "pydantic>=2",
+    "PyYAML>=6",
+    "numpy>=1.26",
+    "Pillow>=10",
+    "opencv-python-headless>=4.8",
+    "tqdm>=4.66",
+    "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+# AI extra: PyTorch is installed explicitly by scripts/install_wsl.sh (CUDA
+# index overridable via TORCH_INDEX_URL); these bounds only document the
+# minimum supported versions for a manual `pip install -e ".[ai]"`.
+ai = [
+    "torch>=2.0",
+    "torchvision>=0.15",
+]
+dev = [
+    "pytest>=8",
+    "ruff>=0.5",
+]
+# Per-model extras are intentionally absent until Task 3/4 verifies the
+# official checkpoint sources; do not add speculative model dependencies.
+
+[project.scripts]
+auto-selftape = "auto_selftape_agent.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/auto_selftape_agent"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

@@ -1,0 +1,14 @@
+# Natural variant: low intensity, minimal rim light.
+preset: natural
+dramatic_intensity: 10
+key_light_strength: 0.40
+fill_light_strength: 0.35
+rim_light_strength: 0.05
+shadow_opacity: 0.15
+shadow_blur: 12
+spotlight_strength: 0.05
+vignette_strength: 0.05
+color_temperature_kelvin: 5600
+light_direction: left
+background_blur: 0.0
+subject_color_match: 0.0

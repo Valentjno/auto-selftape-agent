@@ -1,0 +1,14 @@
+# Dramatic variant: high intensity, strong key/shadow/vignette.
+preset: dramatic
+dramatic_intensity: 85
+key_light_strength: 0.80
+fill_light_strength: 0.20
+rim_light_strength: 0.30
+shadow_opacity: 0.50
+shadow_blur: 20
+spotlight_strength: 0.30
+vignette_strength: 0.30
+color_temperature_kelvin: 5600
+light_direction: left
+background_blur: 0.0
+subject_color_match: 0.0

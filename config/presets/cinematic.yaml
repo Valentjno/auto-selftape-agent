@@ -1,0 +1,14 @@
+# Cinematic variant (used by the demo): stronger key/rim, deeper shadow.
+preset: cinematic
+dramatic_intensity: 60
+key_light_strength: 0.65
+fill_light_strength: 0.25
+rim_light_strength: 0.20
+shadow_opacity: 0.35
+shadow_blur: 16
+spotlight_strength: 0.25
+vignette_strength: 0.20
+color_temperature_kelvin: 5600
+light_direction: left
+background_blur: 0.0
+subject_color_match: 0.0

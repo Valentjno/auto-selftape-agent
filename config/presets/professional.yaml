@@ -1,0 +1,14 @@
+# Initial default preset (spec §5 values).
+preset: professional
+dramatic_intensity: 35
+key_light_strength: 0.55
+fill_light_strength: 0.30
+rim_light_strength: 0.10
+shadow_opacity: 0.25
+shadow_blur: 12
+spotlight_strength: 0.15
+vignette_strength: 0.10
+color_temperature_kelvin: 5600
+light_direction: left
+background_blur: 0.0
+subject_color_match: 0.0

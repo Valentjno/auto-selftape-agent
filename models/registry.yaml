@@ -1,0 +1,42 @@
+# Model registry (spec §9) — shipped in Task 1 with PLACEHOLDER sources.
+#
+# WARNING: every checkpoint `url` below is the literal placeholder
+# DA_CONFIGURARE_DOPO_VERIFICA_DELLA_FONTE and every `sha256` is null.
+# Task 3 must verify the official source for each model before replacing
+# a placeholder with a real URL/hash and flipping `verified` to true.
+# Never invent a URL or hash. Weights are downloaded separately and are
+# never committed to Git (see models/README.md).
+models:
+  - name: modnet
+    enabled: true
+    role: primary_portrait_matting
+    repo: https://github.com/ZHKKKe/MODNet
+    checkpoint:
+      filename: modnet_portrait.ckpt
+      url: "DA_CONFIGURARE_DOPO_VERIFICA_DELLA_FONTE"
+      sha256: null
+    license: Apache-2.0
+    source: https://github.com/ZHKKKe/MODNet
+    verified: false
+  - name: vitmatte_s
+    enabled: false
+    role: optional_matting_refinement
+    repo: https://github.com/hustvl/ViTMatte
+    checkpoint:
+      filename: vitmatte_s.pth
+      url: "DA_CONFIGURARE_DOPO_VERIFICA_DELLA_FONTE"
+      sha256: null
+    license: MIT
+    source: https://github.com/hustvl/ViTMatte
+    verified: false
+  - name: sam2_tiny
+    enabled: false
+    role: optional_tracking
+    repo: https://github.com/facebookresearch/sam2
+    checkpoint:
+      filename: sam2.1_hiera_tiny.pt
+      url: "DA_CONFIGURARE_DOPO_VERIFICA_DELLA_FONTE"
+      sha256: null
+    license: Apache-2.0
+    source: https://github.com/facebookresearch/sam2
+    verified: false
