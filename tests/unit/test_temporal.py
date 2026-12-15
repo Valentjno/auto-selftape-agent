@@ -211,7 +211,8 @@ def test_mask_variation_shape_mismatch_raises() -> None:
 
 def test_example_yaml_loads_with_temporal_strength_default() -> None:
     settings = load_settings(EXAMPLE)
-    assert settings.processing.temporal_strength == pytest.approx(0.5)
+    # Task 8 ruling: default 0.7 (real-clip EMA: -22.8% variation at 0.7 vs -11.6% at 0.5).
+    assert settings.processing.temporal_strength == pytest.approx(0.7)
 
 
 def test_temporal_strength_explicit_value_round_trips(tmp_path: Path) -> None:
@@ -223,7 +224,7 @@ def test_temporal_strength_explicit_value_round_trips(tmp_path: Path) -> None:
     legacy = tmp_path / "legacy.yaml"
     legacy.write_text("processing:\n  max_long_edge: 512\n", encoding="utf-8")
     loaded = load_settings(legacy)
-    assert loaded.processing.temporal_strength == pytest.approx(0.5)
+    assert loaded.processing.temporal_strength == pytest.approx(0.7)
     assert loaded.processing.max_long_edge == 512
 
 

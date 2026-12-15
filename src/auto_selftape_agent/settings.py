@@ -26,7 +26,7 @@ class ProcessingSettings(BaseModel):
     precision: Literal["fp32", "fp16"] = "fp32"
     max_long_edge: int = Field(default=768, ge=1)
     batch_size: int = Field(default=1, ge=1)
-    temporal_strength: float = Field(default=0.5, ge=0.0, le=1.0)
+    temporal_strength: float = Field(default=0.7, ge=0.0, le=1.0)
     preserve_audio: bool = True
     preserve_original_subject: bool = True
 
