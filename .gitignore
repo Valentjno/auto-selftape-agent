@@ -19,6 +19,8 @@ models/*.pth
 models/*.pt
 models/*.onnx
 models/*.bin
+models/*.part
+models/installed.json
 !models/README.md
 !models/registry.yaml
 !models/.gitkeep

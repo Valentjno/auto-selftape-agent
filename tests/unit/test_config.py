@@ -123,7 +123,9 @@ def test_load_settings_missing_file_raises(tmp_path: Path) -> None:
         load_settings(tmp_path / "does-not-exist.yaml")
 
 
-def test_model_registry_ships_placeholder_entries() -> None:
+def test_model_registry_modnet_verified_others_placeholder() -> None:
+    # Task 3 verified MODNet's official source (real URL + SHA-256);
+    # ViTMatte-S / SAM2 remain disabled placeholders.
     data = yaml.safe_load(REGISTRY.read_text(encoding="utf-8"))
     entries = {entry["name"]: entry for entry in data["models"]}
 
@@ -134,11 +136,12 @@ def test_model_registry_ships_placeholder_entries() -> None:
     assert modnet["role"] == "primary_portrait_matting"
     assert modnet["repo"] == "https://github.com/ZHKKKe/MODNet"
     assert modnet["checkpoint"]["filename"] == "modnet_portrait.ckpt"
-    assert modnet["checkpoint"]["url"] == PLACEHOLDER
-    assert modnet["checkpoint"]["sha256"] is None
+    assert modnet["checkpoint"]["url"].startswith("https://drive.google.com/")
+    assert len(modnet["checkpoint"]["sha256"]) == 64
+    int(modnet["checkpoint"]["sha256"], 16)
     assert modnet["license"] == "Apache-2.0"
     assert modnet["source"] == "https://github.com/ZHKKKe/MODNet"
-    assert modnet["verified"] is False
+    assert modnet["verified"] is True
 
     vitmatte = entries["vitmatte_s"]
     assert vitmatte["enabled"] is False
@@ -146,6 +149,7 @@ def test_model_registry_ships_placeholder_entries() -> None:
     assert vitmatte["repo"] == "https://github.com/hustvl/ViTMatte"
     assert vitmatte["checkpoint"]["filename"] == "vitmatte_s.pth"
     assert vitmatte["checkpoint"]["url"] == PLACEHOLDER
+    assert vitmatte["checkpoint"]["sha256"] is None
     assert vitmatte["license"] == "MIT"
     assert vitmatte["verified"] is False
 
@@ -155,5 +159,6 @@ def test_model_registry_ships_placeholder_entries() -> None:
     assert sam2["repo"] == "https://github.com/facebookresearch/sam2"
     assert sam2["checkpoint"]["filename"] == "sam2.1_hiera_tiny.pt"
     assert sam2["checkpoint"]["url"] == PLACEHOLDER
+    assert sam2["checkpoint"]["sha256"] is None
     assert sam2["license"] == "Apache-2.0"
     assert sam2["verified"] is False

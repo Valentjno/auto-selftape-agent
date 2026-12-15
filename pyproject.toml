@@ -33,8 +33,17 @@ dev = [
     "pytest>=8",
     "ruff>=0.5",
 ]
-# Per-model extras are intentionally absent until Task 3/4 verifies the
-# official checkpoint sources; do not add speculative model dependencies.
+# Per-model extras (explicit deferral, tracked here):
+# - MODNet (verified in Task 3): needs NO extra beyond the base + `ai`
+#   extras. Its checkpoint is a plain state_dict loaded with torch, and
+#   its architecture is vendored by the Task 4 adapter — so there is
+#   deliberately no `modnet` extra (an empty one would be pointless).
+# - ViTMatte-S: a `vitmatte` extra will be added by the task that first
+#   enables `vitmatte_s` in models/registry.yaml, listing only the
+#   dependencies verified at that time.
+# - SAM2: a `sam2` extra will likewise be added by the task that first
+#   enables `sam2_tiny`, after verifying its official source/deps.
+# Do not add speculative per-model dependencies before then.
 
 [project.scripts]
 auto-selftape = "auto_selftape_agent.cli:main"

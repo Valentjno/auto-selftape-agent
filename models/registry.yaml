@@ -1,11 +1,21 @@
-# Model registry (spec §9) — shipped in Task 1 with PLACEHOLDER sources.
+# Model registry (spec §9).
 #
-# WARNING: every checkpoint `url` below is the literal placeholder
-# DA_CONFIGURARE_DOPO_VERIFICA_DELLA_FONTE and every `sha256` is null.
-# Task 3 must verify the official source for each model before replacing
-# a placeholder with a real URL/hash and flipping `verified` to true.
-# Never invent a URL or hash. Weights are downloaded separately and are
-# never committed to Git (see models/README.md).
+# MODNet was verified in Task 3 against the official upstream repo
+# (https://github.com/ZHKKKe/MODNet, pretrained/README.md -> official
+# Google Drive folder 1umYmlCulvIFNaqPjwod1SayFmSRHziyR). The upstream
+# file `modnet_photographic_portrait_matting.ckpt` (Drive file id
+# 1mcr7ALciuAsHCpLnrtG_eop5-EYhbCmz) was downloaded from that folder,
+# its SHA-256 computed and recorded below, and the checkpoint inspected
+# with torch.load (751-key state_dict). It is saved locally under the
+# Task 1 filename `modnet_portrait.ckpt`. Upstream licence Apache-2.0
+# (upstream LICENSE + README "License" section, covering code+models).
+#
+# WARNING: the remaining entries (vitmatte_s, sam2_tiny) still carry the
+# literal placeholder DA_CONFIGURARE_DOPO_VERIFICA_DELLA_FONTE with
+# `sha256: null` and `verified: false`; they stay disabled until their
+# official sources are verified the same way. Downloads of placeholder
+# or unverified entries are refused. Never invent a URL or hash.
+# Weights are downloaded separately and never committed to Git.
 models:
   - name: modnet
     enabled: true
@@ -13,11 +23,11 @@ models:
     repo: https://github.com/ZHKKKe/MODNet
     checkpoint:
       filename: modnet_portrait.ckpt
-      url: "DA_CONFIGURARE_DOPO_VERIFICA_DELLA_FONTE"
-      sha256: null
+      url: "https://drive.google.com/file/d/1mcr7ALciuAsHCpLnrtG_eop5-EYhbCmz/view?usp=sharing"
+      sha256: "7c22235f0925deba15d4d63e53afcb654c47055bbcd98f56e393ab2584007ed8"
     license: Apache-2.0
     source: https://github.com/ZHKKKe/MODNet
-    verified: false
+    verified: true
   - name: vitmatte_s
     enabled: false
     role: optional_matting_refinement
