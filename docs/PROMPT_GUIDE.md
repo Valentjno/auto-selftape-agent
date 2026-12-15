@@ -14,7 +14,7 @@ from auto_selftape_agent.agent import build_look
 
 look = prompt_to_look_config("soft key light from the left, warm rim light", base)
 look, warnings = parse_prompt_with_warnings(prompt, base)
-look = build_look(prompt="cinematic look", preset="natural")  # prompt preset wins
+look = build_look(prompt="cinematic look", preset="natural")  # explicit preset arg wins
 ```
 
 ## Normalisation and general principles
@@ -38,12 +38,16 @@ look = build_look(prompt="cinematic look", preset="natural")  # prompt preset wi
 
 ## Precedence
 
-1. **Starting point**: `build_look` uses, in order, the explicit `base`
-   argument → `load_preset(preset)` → `LookConfig` defaults. For
-   `prompt_to_look_config`, the starting point is `base`.
-2. **Preset word in the prompt** (below): replaces the starting point
-   entirely with `load_preset(that preset)`, then explicit adjustments
-   in the prompt apply on top.
+1. **Starting point / precedence**: explicit `preset` argument >
+   preset word in the prompt > `base` (`run_job` passes the persistent
+   `settings.look` here, only when no explicit preset was given) >
+   `LookConfig` defaults. For `prompt_to_look_config`, the starting
+   point is `base`.
+2. **Preset word in the prompt** (below): when no explicit `preset`
+   argument locks the look, it replaces the starting point entirely
+   with `load_preset(that preset)`, then explicit adjustments in the
+   prompt apply on top. With an explicit `preset` argument, other
+   prompt adjustments still apply but cannot switch the preset.
 3. **Feature negations win** over that feature's other rules
    (`no rim` beats a subtle-rim mention in the same prompt).
 4. Within a category with several mentions: **last mention wins** for
@@ -272,7 +276,8 @@ from kelvin; only the warm rim clause shifts it, by −400 K → 5200).
 |---|---|
 | `build_look()` | `LookConfig` defaults (`professional`, 35, …) |
 | `build_look(preset="cinematic")` | the `cinematic` preset verbatim |
-| `build_look(prompt="natural", preset="cinematic")` | `natural` — the prompt preset word overrides the argument |
+| `build_look(prompt="natural", preset="cinematic")` | `cinematic` — the explicit preset argument overrides the prompt preset word (other prompt adjustments still apply) |
+| `build_look(prompt="natural", base=<settings.look>)` | `natural` — the prompt preset word overrides the base/settings look |
 | `build_look(prompt="warm light", base=<5900 K look>)` | base unchanged as preset, kelvin 5500 K |
 
 An unknown `preset` argument propagates `load_preset`'s

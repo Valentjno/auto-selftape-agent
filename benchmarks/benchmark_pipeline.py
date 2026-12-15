@@ -18,26 +18,39 @@ sys.path.insert(0, str(REPO / "src"))
 DEMO_NAME = "pexels-4994144-man-sitting-while-talking-hd_720_1280_25fps.mp4"
 
 
-def trim_clip(src: Path, dst: Path, frames: int) -> Path:
-    dst.parent.mkdir(parents=True, exist_ok=True)
+def build_trim_command(src: Path, dst: Path, frames: int, *, with_audio: bool = True) -> list[str]:
+    """Build the ffmpeg trim command (mirrors cli.py ``_trim_clip``).
+
+    With audio: ``-c:a copy``. Retry without audio: the ``-c:a copy``
+    pair is replaced by a standalone ``-an`` (never ``-c:a -an``).
+    """
     cmd = [
         "ffmpeg",
         "-y",
         "-i",
         str(src),
         "-frames:v",
-        str(frames),
+        str(int(frames)),
         "-c:v",
         "libx264",
         "-pix_fmt",
         "yuv420p",
-        "-c:a",
-        "copy",
-        str(dst),
     ]
+    if with_audio:
+        cmd += ["-c:a", "copy"]
+    else:
+        cmd += ["-an"]
+    cmd.append(str(dst))
+    return cmd
+
+
+def trim_clip(src: Path, dst: Path, frames: int) -> Path:
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    cmd = build_trim_command(src, dst, frames, with_audio=True)
     proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
     if proc.returncode != 0:
-        cmd[-2] = "-an"
+        # Retry without audio (e.g. audio ended earlier than video).
+        cmd = build_trim_command(src, dst, frames, with_audio=False)
         proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
     if proc.returncode != 0:
         raise RuntimeError(f"ffmpeg trim failed: {(proc.stderr or '')[-1000:]}")

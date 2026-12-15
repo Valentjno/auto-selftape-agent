@@ -268,12 +268,20 @@ def _has_key_context(cnorm: str, tokens: set[str]) -> bool:
 # --------------------------------------------------------------------------
 
 
-def parse_prompt_with_warnings(prompt: str, base: LookConfig) -> tuple[LookConfig, list[str]]:
+def parse_prompt_with_warnings(
+    prompt: str, base: LookConfig, *, lock_preset: bool = False
+) -> tuple[LookConfig, list[str]]:
     """Parse ``prompt`` on top of ``base``; return ``(config, warnings)``.
 
     The result is always a freshly validated ``LookConfig``; ``base`` is
     never mutated. Empty/whitespace prompts return a copy of ``base``
     with no warnings.
+
+    With ``lock_preset=True`` (used by ``agent.build_look``/``run_job``
+    when an explicit ``preset`` argument was given) a preset word in the
+    prompt does NOT switch the starting preset: explicit preset argument
+    outranks prompt preset word, while all other prompt adjustments
+    still apply on top of ``base``.
     """
     warnings: list[str] = []
 
@@ -319,7 +327,7 @@ def parse_prompt_with_warnings(prompt: str, base: LookConfig) -> tuple[LookConfi
     # it is the generic adjective in e.g. "look cinematografico
     # professionale" (spec §4), which must resolve to cinematic.
 
-    start_config = load_preset(chosen_preset) if chosen_preset else base
+    start_config = load_preset(chosen_preset) if (chosen_preset and not lock_preset) else base
     values = start_config.model_dump()
     updates: dict[str, object] = {}
 

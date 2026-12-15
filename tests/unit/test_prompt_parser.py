@@ -357,10 +357,12 @@ def test_explicit_soft_key_light_still_softens_key():
 # --- build_look precedence ---------------------------------------------------
 
 
-def test_build_look_prompt_preset_overrides_preset_arg():
+def test_build_look_explicit_preset_arg_overrides_prompt_preset_word():
+    # Final-review precedence: explicit preset arg > prompt preset word >
+    # base/settings.look > defaults.
     result = build_look(prompt="natural", preset="cinematic")
-    assert result.preset == "natural"
-    assert result.dramatic_intensity == load_preset("natural").dramatic_intensity
+    assert result.preset == "cinematic"
+    assert result.dramatic_intensity == load_preset("cinematic").dramatic_intensity
 
 
 def test_build_look_preset_arg_only():
@@ -381,10 +383,12 @@ def test_build_look_base_arg_without_preset_word_applies_adjustments_to_base():
     assert result.dramatic_intensity == 20
 
 
-def test_build_look_base_arg_beats_preset_arg():
+def test_build_look_preset_arg_beats_base_arg():
+    # base is used only when preset is None (run_job passes settings.look
+    # as base only when no explicit preset was given).
     base = LookConfig(preset="natural")
     result = build_look(preset="cinematic", base=base)
-    assert result.preset == "natural"
+    assert result.preset == "cinematic"
 
 
 def test_build_look_prompt_preset_overrides_base_arg():

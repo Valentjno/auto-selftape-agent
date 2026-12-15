@@ -51,7 +51,20 @@ mid frame without a second decode pass.
 `analyzer.router.choose_matting_model` is deterministic: v0.1.0 supports
 only MODNet (`modnet`). A configured unknown model raises `ValueError`
 rather than silently falling back — ViTMatte-S and SAM2 stay disabled
-until their checkpoints are verified and adapters exist.
+until their checkpoints are verified and adapters exist. The
+scene/subject/background statistics in `analyzer/` are utility APIs not
+yet consumed by the pipeline (the router is).
+
+## Frame drift and A/V delta
+
+`expected_frames` is `VideoInfo.frame_count` when known, else
+`round(duration_s * fps)`; a processed count differing by more than one
+frame adds a `frame count mismatch: processed X of expected Y` warning
+to the report (and its JSON). After encoding, `output_duration_s` is the
+probed output-container duration and `av_duration_delta_s` — only when
+the input has audio — is `output_duration_s - frames_processed / fps`
+(positive: container/audio longer than the processed frames; negative:
+shorter).
 
 ## Temporal stabilization (why EMA, why not optical flow)
 

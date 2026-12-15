@@ -10,9 +10,10 @@ input yields an output up to 1px wider/taller.
 
 Fallback: if ``libx264`` is absent from ``ffmpeg -encoders`` the frames
 are written with the OpenCV ``mp4v`` writer instead (video.writer) and
-``encode_frames`` returns ``True`` so the pipeline can record the
-fallback in the run report. (The diagnostics-only ``alpha_preview.mp4``
-always stays mp4v — see rendering.pipeline.)
+``encode_frames`` returns ``EncodeResult(fell_back=True)`` so the
+pipeline can record the fallback in the run report; odd dimensions on
+the libx264 path return ``padded=True``. (The diagnostics-only
+``alpha_preview.mp4`` always stays mp4v — see rendering.pipeline.)
 
 ``encode_output`` then muxes the input audio (stream copy) onto the
 encoded temp video, or moves it into place when there is no audio.
@@ -21,6 +22,7 @@ encoded temp video, or moves it into place when there is no audio.
 import shutil
 import subprocess
 from collections.abc import Iterable
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -28,7 +30,21 @@ import numpy as np
 from auto_selftape_agent.video.audio import mux_audio
 from auto_selftape_agent.video.writer import write_video
 
-__all__ = ["EncodeError", "encode_frames", "encode_output"]
+__all__ = ["EncodeError", "EncodeResult", "encode_frames", "encode_output"]
+
+
+@dataclass(frozen=True)
+class EncodeResult:
+    """Outcome of :func:`encode_frames`.
+
+    ``fell_back``: True when libx264 was unavailable and the OpenCV mp4v
+    writer was used instead. ``padded``: True when odd input dimensions
+    were padded up to even size for H.264/yuv420p (libx264 path only).
+    """
+
+    fell_back: bool = False
+    padded: bool = False
+
 
 CRF = 18
 PRESET = "medium"
@@ -84,8 +100,12 @@ def encode_frames(
     *,
     fps: float,
     size: tuple[int, int],
-) -> bool:
-    """Encode RGB ``frames`` to ``temp_path``. Returns True iff mp4v fallback was used.
+) -> EncodeResult:
+    """Encode RGB ``frames`` to ``temp_path``.
+
+    Returns an :class:`EncodeResult`: ``fell_back`` is True iff the mp4v
+    fallback was used; ``padded`` is True iff odd dimensions were padded
+    to even size on the libx264 path.
 
     Frames must be uint8 ``HxWx3`` arrays of exactly ``size=(width, height)``.
     Raises :class:`EncodeError` (temp/logs cleaned) on shape mismatch,
@@ -106,7 +126,7 @@ def encode_frames(
         except Exception as exc:
             temp_path.unlink(missing_ok=True)
             raise EncodeError(f"mp4v fallback encode failed: {exc}") from exc
-        return True
+        return EncodeResult(fell_back=True, padded=False)
 
     ffmpeg = shutil.which("ffmpeg")
     assert ffmpeg is not None  # _has_libx264() implies ffmpeg exists
@@ -183,7 +203,7 @@ def encode_frames(
             log_path.unlink(missing_ok=True)
             raise EncodeError("no frames provided to encode_frames")
         log_path.unlink(missing_ok=True)
-        return False
+        return EncodeResult(fell_back=False, padded=(width % 2 == 1 or height % 2 == 1))
     except EncodeError:
         raise
     except Exception as exc:

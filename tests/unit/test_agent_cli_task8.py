@@ -13,7 +13,7 @@ from auto_selftape_agent.settings import Settings, load_settings, save_settings
 runner = CliRunner()
 
 
-def _fake_report(out: Path) -> RunReport:
+def _fake_report(out: Path, look=None) -> RunReport:
     return RunReport(
         model="modnet",
         device="cpu",
@@ -26,10 +26,87 @@ def _fake_report(out: Path) -> RunReport:
         fallbacks=[],
         warnings=[],
         errors=[],
-        look=LookConfig(),
+        look=look if look is not None else LookConfig(),
         empty_mask_ratio=0.0,
         mask_variation=0.01,
     )
+
+
+def _capture_run_job(monkeypatch):
+    captured = {}
+
+    def fake_pipeline(input_path, output_path, settings, look, background, **kw):
+        captured["look"] = look
+        captured["settings"] = settings
+        captured["kw"] = kw
+        return _fake_report(output_path, look=look)
+
+    monkeypatch.setattr("auto_selftape_agent.rendering.pipeline.run_pipeline", fake_pipeline)
+    return captured
+
+
+def _settings_file_with_look(tmp_path, *, preset="cinematic", intensity=77):
+    settings_path = tmp_path / "settings.yaml"
+    save_settings(
+        Settings(look=LookConfig(preset=preset, dramatic_intensity=intensity)), settings_path
+    )
+    return settings_path
+
+
+def test_run_job_uses_persistent_settings_look(tmp_path, monkeypatch):
+    captured = _capture_run_job(monkeypatch)
+    settings_path = _settings_file_with_look(tmp_path)
+    report = agent.run_job(tmp_path / "i.mp4", tmp_path / "o.mp4", settings_file=settings_path)
+    assert report.look.preset == "cinematic"
+    assert report.look.dramatic_intensity == 77
+    assert captured["look"].preset == "cinematic"
+    assert captured["look"].dramatic_intensity == 77
+
+
+def test_run_job_prompt_preset_beats_settings_look(tmp_path, monkeypatch):
+    _capture_run_job(monkeypatch)
+    settings_path = _settings_file_with_look(tmp_path)
+    report = agent.run_job(
+        tmp_path / "i.mp4",
+        tmp_path / "o.mp4",
+        prompt="natural",
+        settings_file=settings_path,
+    )
+    assert report.look.preset == "natural"
+
+
+def test_run_job_explicit_preset_beats_settings_look(tmp_path, monkeypatch):
+    _capture_run_job(monkeypatch)
+    settings_path = _settings_file_with_look(tmp_path)
+    report = agent.run_job(
+        tmp_path / "i.mp4",
+        tmp_path / "o.mp4",
+        preset="dramatic",
+        settings_file=settings_path,
+    )
+    assert report.look.preset == "dramatic"
+    assert report.look.dramatic_intensity == 85
+
+
+def test_run_job_explicit_preset_beats_prompt_preset(tmp_path, monkeypatch):
+    _capture_run_job(monkeypatch)
+    settings_path = _settings_file_with_look(tmp_path)
+    report = agent.run_job(
+        tmp_path / "i.mp4",
+        tmp_path / "o.mp4",
+        prompt="natural",
+        preset="dramatic",
+        settings_file=settings_path,
+    )
+    assert report.look.preset == "dramatic"
+
+
+def test_run_job_settings_object_look_used(tmp_path, monkeypatch):
+    _capture_run_job(monkeypatch)
+    settings = Settings(look=LookConfig(preset="cinematic", dramatic_intensity=77))
+    report = agent.run_job(tmp_path / "i.mp4", tmp_path / "o.mp4", settings=settings)
+    assert report.look.preset == "cinematic"
+    assert report.look.dramatic_intensity == 77
 
 
 def test_run_job_intensity_out_of_range(tmp_path):
@@ -176,6 +253,25 @@ def test_cli_run_malformed_settings_yaml_clean_error(tmp_path):
     )
     assert result.exit_code == 1
     assert "Error:" in result.output
+    assert "Traceback" not in result.output
+
+
+def test_cli_run_input_equals_output_clean_error(tmp_path):
+    same = tmp_path / "same.mp4"
+    result = runner.invoke(
+        app,
+        [
+            "run",
+            "--input",
+            str(same),
+            "--output",
+            str(same),
+            "--settings-file",
+            str(_settings_file_with_look(tmp_path)),
+        ],
+    )
+    assert result.exit_code == 1
+    assert "input and output paths must differ" in result.output
     assert "Traceback" not in result.output
 
 

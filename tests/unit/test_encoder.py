@@ -19,8 +19,9 @@ def _frames(n=6, h=48, w=64):
 
 def test_encode_frames_h264(tmp_path):
     out = tmp_path / "enc.mp4"
-    fell_back = enc.encode_frames(_frames(), out, fps=10.0, size=(64, 48))
-    assert fell_back is False
+    result = enc.encode_frames(_frames(), out, fps=10.0, size=(64, 48))
+    assert result.fell_back is False
+    assert result.padded is False
     info = probe_video(out)
     assert info.codec == "h264"
     assert info.frame_count == 6
@@ -28,8 +29,9 @@ def test_encode_frames_h264(tmp_path):
 
 def test_encode_frames_odd_dimensions_padded_to_even(tmp_path):
     out = tmp_path / "odd.mp4"
-    fell_back = enc.encode_frames(_frames(n=4, h=47, w=63), out, fps=10.0, size=(63, 47))
-    assert fell_back is False
+    result = enc.encode_frames(_frames(n=4, h=47, w=63), out, fps=10.0, size=(63, 47))
+    assert result.fell_back is False
+    assert result.padded is True
     info = probe_video(out)
     assert info.codec == "h264"
     assert (info.width, info.height) == (64, 48)

@@ -16,10 +16,17 @@ from auto_selftape_agent.video.probe import probe_video
 pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg required")
 
 
-def _make_clip(path: Path, *, audio: bool = True, frames: int = 12) -> Path:
+def _make_clip(
+    path: Path,
+    *,
+    audio: bool = True,
+    frames: int = 12,
+    size: str = "96x128",
+    pix_fmt: str = "yuv420p",
+) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     dur = frames / 10.0
-    cmd = ["ffmpeg", "-y", "-f", "lavfi", "-i", f"testsrc=size=96x128:rate=10:duration={dur}"]
+    cmd = ["ffmpeg", "-y", "-f", "lavfi", "-i", f"testsrc=size={size}:rate=10:duration={dur}"]
     if audio:
         cmd += ["-f", "lavfi", "-i", f"sine=frequency=440:duration={dur}"]
         cmd += [
@@ -30,13 +37,13 @@ def _make_clip(path: Path, *, audio: bool = True, frames: int = 12) -> Path:
             "-c:v",
             "libx264",
             "-pix_fmt",
-            "yuv420p",
+            pix_fmt,
             "-c:a",
             "aac",
             "-shortest",
         ]
     else:
-        cmd += ["-c:v", "libx264", "-pix_fmt", "yuv420p"]
+        cmd += ["-c:v", "libx264", "-pix_fmt", pix_fmt]
     cmd += [str(path)]
     subprocess.run(cmd, check=True, capture_output=True, text=True)
     return path
@@ -131,6 +138,9 @@ def test_pipeline_full_run_with_fake(tmp_path):
     ):
         assert k in data, k
     assert data["input_path"] and data["output_path"] and data["background_path"]
+    # A/V fields: present in JSON; with audio both are numbers.
+    assert isinstance(data["output_duration_s"], float)
+    assert isinstance(data["av_duration_delta_s"], float)
 
 
 def test_pipeline_no_audio_warning(tmp_path):
@@ -206,6 +216,76 @@ def test_pipeline_missing_custom_background_raises(tmp_path):
             adapter_factory=_factory(FakeAdapter()),
         )
     assert not out.exists()
+
+
+def test_pipeline_frame_count_mismatch_warning_in_report_and_json(tmp_path, monkeypatch):
+    import itertools
+
+    from auto_selftape_agent.rendering import pipeline as pipeline_mod
+    from auto_selftape_agent.video.reader import iter_frames as real_iter_frames
+
+    inp = _make_clip(tmp_path / "in.mp4", audio=False, frames=12)
+    bg = _bg(tmp_path / "bg.png")
+    out = tmp_path / "out.mp4"
+
+    def truncated(path):
+        yield from itertools.islice(real_iter_frames(path), 5)
+
+    monkeypatch.setattr(pipeline_mod, "iter_frames", truncated)
+    report = run_pipeline(
+        inp, out, _settings(tmp_path), LookConfig(), bg, adapter_factory=_factory(FakeAdapter())
+    )
+    assert report.frames_processed == 5
+    expected = probe_video(inp).frame_count
+    assert expected is not None and abs(5 - expected) > 1
+    assert any("frame count mismatch" in w for w in report.warnings)
+    data = json.loads(Path(report_path_for(out)).read_text())
+    assert any("frame count mismatch" in w for w in data["warnings"])
+    # No-audio case: output duration probed, A/V delta is null.
+    assert isinstance(data["output_duration_s"], float)
+    assert data["av_duration_delta_s"] is None
+    assert report.av_duration_delta_s is None
+    assert report.output_duration_s is not None
+
+
+def test_pipeline_fp16_precision_fallback_recorded(tmp_path):
+    inp = _make_clip(tmp_path / "in.mp4", audio=False)
+    bg = _bg(tmp_path / "bg.png")
+    out = tmp_path / "out.mp4"
+    settings = Settings(
+        processing=ProcessingSettings(device="cpu", temporal_strength=0.7, precision="fp16")
+    )
+    report = run_pipeline(
+        inp, out, settings, LookConfig(), bg, adapter_factory=_factory(FakeAdapter())
+    )
+    assert out.is_file()
+    assert any(
+        "precision 'fp16' not supported in v0.1.0; using fp32" in f for f in report.fallbacks
+    )
+
+
+def test_pipeline_input_equals_output_raises(tmp_path):
+    inp = _make_clip(tmp_path / "same.mp4", audio=False)
+    bg = _bg(tmp_path / "bg.png")
+    with pytest.raises(PipelineError, match="input and output paths must differ"):
+        run_pipeline(
+            inp, inp, _settings(tmp_path), LookConfig(), bg, adapter_factory=_factory(FakeAdapter())
+        )
+    # Input file untouched (still probes as the original clip).
+    assert probe_video(inp).width == 96
+
+
+def test_pipeline_odd_dimensions_padding_fallback(tmp_path):
+    inp = _make_clip(tmp_path / "in.mp4", audio=False, frames=8, size="63x47", pix_fmt="yuv444p")
+    bg = _bg(tmp_path / "bg.png")
+    out = tmp_path / "out.mp4"
+    report = run_pipeline(
+        inp, out, _settings(tmp_path), LookConfig(), bg, adapter_factory=_factory(FakeAdapter())
+    )
+    assert out.is_file()
+    assert any("padded to even size" in f for f in report.fallbacks)
+    info = probe_video(out)
+    assert (info.width, info.height) == (64, 48)
 
 
 def test_pipeline_diagnostics_alpha_preview(tmp_path):

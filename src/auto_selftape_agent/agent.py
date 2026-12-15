@@ -5,9 +5,11 @@
 - Settings: explicit ``settings`` object > ``settings_file`` >
   ``config/user_settings.yaml`` (repo-relative, when it exists) >
   packaged defaults (``config/default.yaml``, else code defaults).
-- Look: ``build_look`` semantics — a prompt's preset word overrides the
-  ``preset`` argument; an explicit ``intensity`` override is applied
-  *after* the prompt (validated 0..100, sets ``dramatic_intensity``).
+- Look: explicit ``preset`` argument > prompt preset word >
+  persistent ``settings.look`` > ``LookConfig`` defaults. An explicit
+  ``intensity`` override is applied *after* the prompt (validated
+  0..100, sets ``dramatic_intensity``). Prompt adjustments other than
+  the preset word still apply on top of an explicit preset.
 - Background: explicit ``background`` argument > the settings'
   ``background.default_asset`` resolved repo-relative (the pipeline
   generates the default studio asset when that file is missing).
@@ -20,7 +22,7 @@ from auto_selftape_agent.lighting.config import LookConfig
 from auto_selftape_agent.lighting.prompt_parser import parse_prompt_with_warnings
 from auto_selftape_agent.settings import Settings, load_settings
 
-__all__ = ["build_look", "run_job"]
+__all__ = ["build_look", "load_effective_settings", "run_job"]
 
 
 def _repo_root() -> Path:
@@ -34,23 +36,28 @@ def build_look(
 ) -> LookConfig:
     """Resolve a validated ``LookConfig``.
 
-    Precedence: ``base`` (if given) else ``load_preset(preset)`` (if
-    given) else ``LookConfig`` defaults; then, if ``prompt`` is given,
-    the prompt is parsed on top — including a preset word inside the
-    prompt, which overrides both ``base`` and the ``preset`` argument.
+    Precedence: explicit ``preset`` argument > a preset word inside
+    ``prompt`` > ``base`` (used only when ``preset`` is None; ``run_job``
+    passes the persistent ``settings.look`` here) > ``LookConfig``
+    defaults. Other prompt adjustments always apply on top of the
+    starting point — but when ``preset`` is given they cannot switch
+    the preset away from it (``lock_preset`` in the parser).
     An unknown ``preset`` name propagates ``load_preset``'s
     ``FileNotFoundError``/``ValueError``.
     """
-    if base is not None:
-        starting = base
-    elif preset is not None:
+    if preset is not None:
         starting = load_preset(preset)
+        locked = True
+    elif base is not None:
+        starting = base
+        locked = False
     else:
         starting = LookConfig()
+        locked = False
 
     if prompt is None:
         return LookConfig.model_validate(starting.model_dump())
-    result, _warnings = parse_prompt_with_warnings(prompt, starting)
+    result, _warnings = parse_prompt_with_warnings(prompt, starting, lock_preset=locked)
     return result
 
 
@@ -66,6 +73,26 @@ def _resolve_settings(settings, settings_file):
     if packaged.is_file():
         return load_settings(packaged)
     return Settings()
+
+
+def load_effective_settings(settings_file=None) -> Settings:
+    """Load effective settings exactly as ``run_job`` does without an
+    explicit settings object: explicit ``settings_file`` >
+    ``config/user_settings.yaml`` (when it exists) > packaged defaults.
+    """
+    return _resolve_settings(None, settings_file)
+
+
+def _settings_look(settings) -> LookConfig:
+    """Validated ``settings.look`` (defaults when absent/unusual)."""
+    look = getattr(settings, "look", None)
+    if look is None:
+        return LookConfig()
+    if isinstance(look, LookConfig):
+        return LookConfig.model_validate(look.model_dump())
+    if isinstance(look, dict):
+        return LookConfig.model_validate(look)
+    return LookConfig.model_validate(look.model_dump())
 
 
 def _resolve_background(background, settings) -> Path:
@@ -107,12 +134,18 @@ def run_job(
 
     resolved = _resolve_settings(settings, settings_file)
 
-    # Look, capturing prompt-parser warnings.
-    if prompt is not None:
-        base = load_preset(preset) if preset is not None else LookConfig()
-        look, warnings = parse_prompt_with_warnings(prompt, base)
+    # Look, capturing prompt-parser warnings. Precedence: explicit
+    # preset arg > prompt preset word > settings.look > defaults.
+    if preset is not None:
+        starting = load_preset(preset)
+        locked = True
     else:
-        look = build_look(prompt=None, preset=preset)
+        starting = _settings_look(resolved)
+        locked = False
+    if prompt is not None:
+        look, warnings = parse_prompt_with_warnings(prompt, starting, lock_preset=locked)
+    else:
+        look = LookConfig.model_validate(starting.model_dump())
         warnings = []
 
     if intensity is not None:

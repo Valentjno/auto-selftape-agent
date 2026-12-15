@@ -14,6 +14,7 @@ and ``settings set`` commands exit non-zero (cleanly, no traceback) when
 a download/verification/settings operation fails.
 """
 
+import os
 import shutil
 import subprocess
 import time
@@ -87,6 +88,37 @@ app.add_typer(models_app, name="models")
 
 _MODEL_ERRORS = (ModelNotFoundError, ModelNotVerifiedError, ChecksumMismatchError)
 
+_MODELS_SETTINGS_HELP = "Path to the settings YAML (default: config/user_settings.yaml)."
+
+
+def _models_dir_for_cli(settings_file: Path | None) -> Path | None:
+    """Effective ``models.model_directory`` for the models commands.
+
+    Same resolution as ``agent.run_job`` (explicit ``--settings-file`` >
+    ``config/user_settings.yaml`` when it exists > packaged defaults),
+    with one preservation rule: when neither an explicit file nor a user
+    settings file supplies a directory, return ``None`` so the model
+    manager's own resolution (``AUTO_SELFTAPE_MODELS_DIR`` env var >
+    registry directory) applies unchanged. Relative directories are
+    resolved repo-relative, matching the pipeline. A bad explicit/user
+    settings file exits 1 cleanly (no traceback).
+    """
+    try:
+        if settings_file is not None:
+            effective = load_settings(Path(settings_file))
+        elif os.environ.get("AUTO_SELFTAPE_MODELS_DIR"):
+            return None
+        else:
+            user = _repo_root() / "config" / "user_settings.yaml"
+            if not user.is_file():
+                return None
+            effective = load_settings(user)
+    except (ValidationError, ValueError, yaml.YAMLError, OSError) as exc:
+        _settings_fail(f"could not load settings: {exc}")
+    directory = str(effective.models.model_directory or "models")
+    path = Path(directory)
+    return path if path.is_absolute() else _repo_root() / path
+
 
 def _percent_progress(console: Console):
     last_percent = -1
@@ -105,8 +137,15 @@ def _percent_progress(console: Console):
 
 
 @models_app.command("list")
-def models_list() -> None:
+def models_list(
+    settings_file: Annotated[
+        Path | None, typer.Option("--settings-file", help=_MODELS_SETTINGS_HELP)
+    ] = None,
+) -> None:
     """List models from models/registry.yaml."""
+    # Resolved (and validated) for consistency with run_job/models
+    # download+verify; the registry listing itself is directory-independent.
+    _ = _models_dir_for_cli(settings_file)
     table = Table(title="Registered models")
     table.add_column("Name")
     table.add_column("Enabled")
@@ -127,8 +166,13 @@ def models_list() -> None:
 
 
 @models_app.command("licenses")
-def models_licenses() -> None:
+def models_licenses(
+    settings_file: Annotated[
+        Path | None, typer.Option("--settings-file", help=_MODELS_SETTINGS_HELP)
+    ] = None,
+) -> None:
     """Show each model's licence, verification status and source."""
+    _ = _models_dir_for_cli(settings_file)
     table = Table(title="Model licences")
     table.add_column("Name")
     table.add_column("License")
@@ -140,14 +184,22 @@ def models_licenses() -> None:
 
 
 @models_app.command("verify")
-def models_verify(name: str | None = typer.Argument(None)) -> None:
+def models_verify(
+    name: str | None = typer.Argument(None),
+    settings_file: Annotated[
+        Path | None, typer.Option("--settings-file", help=_MODELS_SETTINGS_HELP)
+    ] = None,
+) -> None:
     """Verify checkpoint presence + SHA-256 (all models, or one NAME)."""
     console = Console()
+    models_dir = _models_dir_for_cli(settings_file)
     if name is None:
-        results = [(model, verify_model(model.name)) for model in list_models()]
+        results = [
+            (model, verify_model(model.name, models_dir=models_dir)) for model in list_models()
+        ]
     else:
         try:
-            results = [(get_model(name), verify_model(name))]
+            results = [(get_model(name), verify_model(name, models_dir=models_dir))]
         except ModelNotFoundError as exc:
             console.print(f"Error: {exc}", style="red")
             raise typer.Exit(code=1) from exc
@@ -175,12 +227,16 @@ def models_verify(name: str | None = typer.Argument(None)) -> None:
 @models_app.command("download")
 def models_download(
     name: str | None = typer.Argument(None),
+    settings_file: Annotated[
+        Path | None, typer.Option("--settings-file", help=_MODELS_SETTINGS_HELP)
+    ] = None,
 ) -> None:
     """Download checkpoint(s): NAME, or all enabled+verified models.
 
     Disabled or unverified models are refused with an error (exit 1).
     """
     console = Console()
+    models_dir = _models_dir_for_cli(settings_file)
     targets = (
         [name] if name is not None else [m.name for m in list_models() if m.enabled and m.verified]
     )
@@ -192,7 +248,9 @@ def models_download(
     for target in targets:
         console.print(f"Downloading model '{target}'...")
         try:
-            path = download_model(target, progress_callback=_percent_progress(console))
+            path = download_model(
+                target, models_dir=models_dir, progress_callback=_percent_progress(console)
+            )
         except _MODEL_ERRORS as exc:
             console.print(f"Error downloading '{target}': {exc}", style="red")
             failed = True

@@ -11,9 +11,17 @@ that frame there. An empty-mask run (subject fraction < 0.001 in at least
 half the frames) aborts: the partial output is deleted, the report and
 diagnostics are still written, and :class:`PipelineError` is raised — a
 playable-but-empty-subject video is never left behind.
+
+Frame drift / A/V delta: ``expected_frames`` is ``VideoInfo.frame_count``
+when known, else ``round(duration_s * fps)``; a processed count differing
+from it by more than one frame records a ``frame count mismatch``
+warning. After encoding, ``output_duration_s`` is the probed output
+container duration and ``av_duration_delta_s`` (only when the input has
+audio) is ``output_duration_s - frames_processed / fps`` — positive
+means the container (audio track/mux) is longer than the processed
+video frames alone, negative means it is shorter.
 """
 
-import math
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -70,6 +78,10 @@ class RunReport:
     stabilized_mask_variation: float = 0.0
     settings_summary: dict = field(default_factory=dict)
     pipeline_version: str = PIPELINE_VERSION
+    # A/V fields (optional; None when not measurable / no input audio).
+    # av_duration_delta_s = output_duration_s - frames_processed / fps.
+    output_duration_s: float | None = None
+    av_duration_delta_s: float | None = None
 
 
 def _processing(settings):
@@ -96,7 +108,10 @@ def _default_adapter_factory(settings, device):
     from auto_selftape_agent.matting.modnet import MODNetAdapter
 
     edge = _setting(settings, "processing", "max_long_edge", 768)
-    return MODNetAdapter(max_long_edge=int(edge))
+    # v0.1.0 is FP32-only: run_pipeline records a fallback for a non-fp32
+    # setting and proceeds here in FP32 rather than passing fp16 through
+    # (MODNetAdapter would raise NotImplementedError for it).
+    return MODNetAdapter(max_long_edge=int(edge), precision="fp32")
 
 
 def _repo_root() -> Path:
@@ -134,6 +149,10 @@ def run_pipeline(
     input_path = Path(input_path)
     output_path = Path(output_path)
     background = Path(background)
+    # Guard first (before probe/processing and before any output move):
+    # in-place processing would destroy the input / corrupt the mux.
+    if input_path.resolve() == output_path.resolve():
+        raise PipelineError("input and output paths must differ")
     warnings: list[str] = list(extra_warnings or [])
     fallbacks: list[str] = []
     errors: list[str] = []
@@ -141,6 +160,9 @@ def run_pipeline(
     max_long_edge = int(_setting(settings, "processing", "max_long_edge", 768))
     temporal_strength = float(_setting(settings, "processing", "temporal_strength", 0.7))
     preserve_audio = bool(_setting(settings, "processing", "preserve_audio", True))
+    precision = str(_setting(settings, "processing", "precision", "fp32") or "fp32")
+    if precision != "fp32":
+        fallbacks.append(f"precision '{precision}' not supported in v0.1.0; using fp32")
 
     # --- probe / device / model -------------------------------------------
     try:
@@ -205,8 +227,13 @@ def run_pipeline(
     mask_variation = 0.0
     stabilized_mask_variation = 0.0
 
-    expected = info.frame_count or int(math.ceil(info.fps * info.duration_s)) or None
-    mid_index = (expected // 2) if expected else 0
+    expected_frames = (
+        int(info.frame_count)
+        if info.frame_count
+        else int(round(float(info.duration_s) * float(info.fps)))
+    )
+    expected = expected_frames or None
+    mid_index = (expected_frames // 2) if expected_frames else 0
 
     diag_dir = output_path.parent / f"{output_path.stem}_diagnostics"
     diag_dir.mkdir(parents=True, exist_ok=True)
@@ -303,23 +330,41 @@ def run_pipeline(
                     np.abs(refined_alpha.astype(np.float64) - refined_prev.astype(np.float64)).sum()
                 )
                 refined_var_pairs += 1
-            refined_prev = np.asarray(refined_alpha, dtype=np.float32).copy()
+            # References, not per-frame copies: every stage on this path
+            # returns a fresh array and never mutates its inputs in place
+            # (reader cvtColor allocates per frame; refine_alpha returns
+            # np.where/clip results; stabilize_masks yields copies from a
+            # non-mutating EMA step; apply_look/composite build new uint8
+            # arrays via astype/clip_round; the encoder only reads bytes).
+            # So keeping the previous frame's reference cannot be corrupted
+            # by the next frame. Copies are made only at capture indices.
+            refined_prev = np.asarray(refined_alpha, dtype=np.float32)
             if stable_prev is not None and stable.shape == stable_prev.shape:
                 stable_var_total += float(
                     np.abs(stable.astype(np.float64) - stable_prev.astype(np.float64)).sum()
                 )
                 stable_var_pairs += 1
-            stable_prev = stable.copy()
+            stable_prev = stable
 
             composite = apply_look(original, bg_frame, stable, look)
             processed += 1
-            last_frame_data = {
-                "index": idx,
-                "original": original.copy(),
-                "raw": np.asarray(raw_alpha).copy(),
-                "refined": np.asarray(refined_alpha).copy(),
-                "composite": composite.copy(),
-            }
+            if idx == 0 or idx == mid_index:
+                last_frame_data = {
+                    "index": idx,
+                    "original": np.asarray(original).copy(),
+                    "raw": np.asarray(raw_alpha).copy(),
+                    "refined": np.asarray(refined_alpha).copy(),
+                    "composite": np.asarray(composite).copy(),
+                }
+            else:
+                # Last-frame reference (no copy): see non-mutation note above.
+                last_frame_data = {
+                    "index": idx,
+                    "original": original,
+                    "raw": raw_alpha,
+                    "refined": refined_alpha,
+                    "composite": composite,
+                }
             if idx == 0 or idx == mid_index:
                 save_diagnostics(
                     diag_dir,
@@ -370,6 +415,7 @@ def run_pipeline(
             "max_long_edge": max_long_edge,
             "temporal_strength": temporal_strength,
             "preserve_audio": preserve_audio,
+            "precision": precision,
         },
     )
 
@@ -392,16 +438,19 @@ def run_pipeline(
 
     try:
         # Shipped video: H.264 (libx264 CRF 18) via encoder.encode_frames;
-        # it returns True only when libx264 is unavailable and the OpenCV
-        # mp4v fallback was used instead (recorded in the report fallbacks).
-        fell_back_to_mp4v = encode_frames(
+        # EncodeResult.fell_back is True only when libx264 is unavailable
+        # and the OpenCV mp4v fallback was used instead (recorded in the
+        # report fallbacks), and .padded marks odd-size even-padding.
+        encode_result = encode_frames(
             _composite_generator(),
             temp_path,
             fps=float(info.fps),
             size=(info.width, info.height),
         )
-        if fell_back_to_mp4v:
+        if encode_result.fell_back:
             fallbacks.append("libx264 unavailable in ffmpeg; fell back to OpenCV mp4v encode")
+        if encode_result.padded:
+            fallbacks.append("input dimensions padded to even size for H.264 encoding")
     except Exception as exc:
         _cleanup_preview()
         if progress_bar is not None:
@@ -421,6 +470,13 @@ def run_pipeline(
                 progress_bar.close()
             except Exception:
                 pass
+
+    # Frame-count drift (before the report is finalised/written, so it
+    # lands in both the returned report and the JSON file).
+    if expected_frames and abs(processed - expected_frames) > 1:
+        warnings.append(
+            f"frame count mismatch: processed {processed} of expected {expected_frames}"
+        )
 
     # Guarantee at least frame-0 + a second diagnostics set when >=2 frames.
     if processed >= 2 and len(saved_diag_indices) < 2 and last_frame_data is not None:
@@ -470,6 +526,18 @@ def run_pipeline(
         raise PipelineError(f"encoding failed: {exc}; report written to {out_report_path}") from exc
     finally:
         temp_path.unlink(missing_ok=True)
+
+    # Probe the finished container for the A/V fields (best effort):
+    # av_duration_delta_s = output_duration_s - frames_processed / fps,
+    # defined only when the input has audio (see module docstring).
+    try:
+        report.output_duration_s = float(probe_video(output_path).duration_s)
+    except Exception:
+        report.output_duration_s = None
+    if info.has_audio and report.output_duration_s is not None and float(info.fps) > 0:
+        report.av_duration_delta_s = report.output_duration_s - (processed / float(info.fps))
+    else:
+        report.av_duration_delta_s = None
 
     _finalize_report()
     write_report(report, out_report_path)
