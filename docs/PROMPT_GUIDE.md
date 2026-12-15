@@ -119,6 +119,10 @@ noun (`key light from the left`, `luz principal desde la izquierda`,
 Shifts are applied per occurrence on top of the starting kelvin, then
 clamped to **3200..9000 K** (warning when clamped). “Very …” phrases are
 masked first so they are not double-counted as single warm/cool words.
+Warm/cool words inside a **background clause** (a clause containing a
+background token — see Recognised no-ops below) are **excluded** from
+the delta: `background: warm grey studio` alone changes nothing, while
+a warm word in a lighting clause (`rim light calda`) counts.
 
 | Phrase/word (EN / ES / IT) | Shift |
 |---|---|
@@ -132,9 +136,12 @@ Example: `very warm` on the 5600 K default → 4800 K; `warm` twice → 4800 K.
 ### Key light softness/strength
 
 Clause-level rules: the clause must talk about the key/principal light
-(tokens `key`, `principal`, `chiave`, or a light token
-`light`/`luz`/`luce`/`llum` in a clause that is not a fill clause);
-soft words in a pure shadow/fill clause do not soften the key.
+(explicit tokens `key`, `principal`, `principale`, `chiave`, `main`, or
+a light token `light`/`luz`/`luce`/`llum`). Fill clauses and
+rim/spotlight clauses without an explicit key token are **not** key
+context, so `soft rim light` and `spot light leggero` never
+soften/strengthen the key, while `soft key light` still does; soft
+words in a pure shadow clause likewise do not soften the key.
 
 | Trigger in a key-light clause | Effect (applied once, rounded to 4 dp, clamped 0..1) |
 |---|---|
@@ -171,12 +178,13 @@ Concepts: `shadow` / `ombra` / `sombra`, judged per clause.
 
 ### Spotlight and vignette
 
-Concepts: `spotlight` / `spot light`; `vignette` / `vineta` /
-`vignettatura` / `vignetting`.
+Concepts: `spotlight` / `spot light` (one concept everywhere —
+presence, negation, slight handling and clause recognition);
+`vignette` / `vineta` / `vignettatura` / `vignetting`.
 
 | Form | Spotlight | Vignette |
 |---|---|---|
-| negation (`no spotlight`, `sin spotlight`, `no vignette`, …) | `0.0` | `0.0` |
+| negation (`no spotlight`, `no spot light`, `sin spotlight`, `no vignette`, …) | `0.0` | `0.0` |
 | slight word in the same clause (`slight`, `leve`, `ligero/ligera`, `leggero/leggera`, `lieve`) | exactly `0.15` | exactly `0.10` |
 | mentioned otherwise | `max(current, 0.15)` | `max(current, 0.15)` |
 
@@ -201,13 +209,13 @@ subject-preservation behaviour (there is deliberately no such
   rostro original”, “non modificare la persona”, “do not change the
   performance”.
 
-Documented choice: warmth words still apply their kelvin shift
-wherever they occur, including inside a background clause — the
-parser does not special-case `studio grigio caldo`, whose `caldo`
-contributes −400 K like any other warm word. Everything else about a
-background clause is ignored: background *selection* is a
-CLI/settings concern (`settings set background.default_asset …`,
-`run --background`), not a prompt concern.
+Warm/cool words inside a background clause are excluded from the
+kelvin delta (background clauses are no-ops for the whole
+`LookConfig`): `background: warm grey studio` and `Sfondo: studio
+grigio caldo` alone leave the config — including kelvin — unchanged.
+Background *selection* is a CLI/settings concern
+(`settings set background.default_asset …`, `run --background`),
+not a prompt concern.
 
 ## Worked examples
 
@@ -222,10 +230,10 @@ CLI/settings concern (`settings set background.default_asset …`,
 | Clause | Rule fired | Effect (from the `cinematic` preset base) |
 |---|---|---|
 | look cinematografico professionale | preset `cinematografico`; weak `professionale` ignored | start from `load_preset("cinematic")` |
-| Sfondo: studio grigio caldo | background no-op + warm `caldo` | kelvin −400 |
+| Sfondo: studio grigio caldo | background clause (recognised no-op; its `caldo` is excluded from kelvin) | — |
 | Luce principale morbida da sinistra | soft key (`luce/principale` + `morbida`); direction `sinistra` | key 0.65×0.8 = 0.52; direction `left` |
 | Fill light delicata | fill + `delicata` | fill 0.25×0.8 = 0.20 |
-| Rim light calda e molto discreta | rim + subtle `discreta`; warm `calda` | rim = 0.08; kelvin −400 (→ 4800 total) |
+| Rim light calda e molto discreta | rim + subtle `discreta`; warm `calda` (lighting clause, counts) | rim = 0.08; kelvin −400 (→ 5200 total) |
 | Ombra morbida … | shadow + `morbida` | `shadow_blur = max(16, 18) = 18` |
 | Spotlight leggero … | spotlight + slight `leggero` | spotlight = 0.15 exactly |
 | Intensità drammatica: 60% | percent number; `drammatica` excluded as intensity-adjacent | `dramatic_intensity = 60` |
@@ -233,7 +241,7 @@ CLI/settings concern (`settings set background.default_asset …`,
 
 Result: `preset="cinematic"`, `dramatic_intensity=60`,
 `light_direction="left"`, `rim_light_strength=0.08`,
-`color_temperature_kelvin=4800`, `key_light_strength=0.52`,
+`color_temperature_kelvin=5200`, `key_light_strength=0.52`,
 `fill_light_strength=0.20`, `shadow_blur=18`, `spotlight_strength=0.15`,
 no warnings.
 
@@ -247,8 +255,8 @@ no warnings.
 
 `professional` (weak) yields to `cinematic`; `dramatic intensity` is
 the labelled-intensity form with the preset word excluded. Every other
-field matches the IT table above (`warm` in the background and in the
-rim clause gives the same two −400 K steps).
+field matches the IT table above (the background `warm` is excluded
+from kelvin; only the warm rim clause shifts it, by −400 K → 5200).
 
 ### Spanish fragments
 
@@ -276,7 +284,8 @@ An unknown `preset` argument propagates `load_preset`'s
   change the replacement background; use `settings set
   background.default_asset <path>` / `background.mode`, or the `run`
   command's `--background` (Task 8). Background *descriptors* in a
-  prompt are recognised no-ops apart from the global warmth rule.
+  prompt are recognised no-ops for the whole `LookConfig`, including
+  their warm/cool words (excluded from the kelvin delta).
 - **No free-form semantics beyond this table.** Synonyms not listed
   here (e.g. “moody”, “sunny”, “teleport to the moon”) are ignored with
   a warning; the parser does not guess intent, and there is no LLM

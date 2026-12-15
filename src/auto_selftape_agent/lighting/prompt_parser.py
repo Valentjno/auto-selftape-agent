@@ -20,9 +20,10 @@ Highlights (see the guide for the complete EN/ES/IT lists):
   descriptor, not a preset selection, and is excluded.
 - Subject-preservation and background phrases ("keep the face
   unchanged", "mantén el rostro", "sfondo: studio grigio") are
-  recognised no-ops: the parser never alters preservation behaviour and
-  never selects a background. Warmth words still apply their kelvin
-  shift wherever they occur (documented choice).
+  recognised no-ops for the whole ``LookConfig``: the parser never
+  alters preservation behaviour, never selects a background, and warm/
+  cool words inside a background clause do not shift kelvin (they only
+  count in lighting clauses).
 - Anything unrecognised is kept out of the config and reported in
   ``warnings`` (fragment truncated to ~60 chars), never passed on.
 """
@@ -126,7 +127,7 @@ KELVIN_MAX = 9000
 
 _SOFT_KEY_WORDS = {"soft", "suave", "morbida", "morbido", "ligera", "ligero", "leggera", "leggero"}
 _STRONG_KEY_WORDS = {"strong", "hard", "fuerte", "forte"}
-_KEY_TOKENS = {"key", "principal", "chiave"}
+_KEY_TOKENS = {"key", "principal", "principale", "chiave", "main"}
 _LIGHT_TOKENS = {"light", "luz", "luce", "llum"}
 _FILL_TOKENS = {"fill", "relleno", "riempimento"}
 _DELICATE_WORDS = {
@@ -230,9 +231,34 @@ def _is_preservation_clause(norm: str, tokens: set[str]) -> bool:
     return "do not change" in norm or "don't change" in norm or "dont change" in norm
 
 
-def _has_key_context(tokens: set[str]) -> bool:
-    """Clause talks about the key/principal light (not fill/shadow/etc.)."""
+# Single spotlight concept: the one-word and two-word spellings are the
+# same concept for presence, negation, slight-handling and recognition.
+_SPOTLIGHT_PATTERN = r"spotlight|spot\s+light"
+
+
+def _is_spotlight_clause(cnorm: str, ctokens: set[str]) -> bool:
+    """True if the (normalised) clause mentions spotlight / spot light."""
+    return "spotlight" in ctokens or _contains(cnorm, "spot light")
+
+
+def _is_background_clause(cnorm: str, ctokens: set[str]) -> bool:
+    """True if the clause is a background descriptor (recognised no-op)."""
+    return bool(ctokens & _BACKGROUND_TOKENS)
+
+
+def _has_key_context(cnorm: str, tokens: set[str]) -> bool:
+    """Clause talks about the key/principal light (not fill/shadow/etc.).
+
+    Fill clauses and rim/spotlight clauses are not key context unless an
+    explicit key token (``key``/``principal``/``principale``/``chiave``/
+    ``main``) is present — so ``soft rim light`` and ``spot light
+    leggero`` never soften/strengthen the key, while ``soft key light``
+    still does.
+    """
     if tokens & _FILL_TOKENS and not (tokens & _KEY_TOKENS):
+        return False
+    rim_or_spot = bool(tokens & {"rim", "contorno"}) or _is_spotlight_clause(cnorm, tokens)
+    if rim_or_spot and not (tokens & _KEY_TOKENS):
         return False
     return bool(tokens & _KEY_TOKENS) or bool(tokens & _LIGHT_TOKENS)
 
@@ -257,6 +283,8 @@ def parse_prompt_with_warnings(prompt: str, base: LookConfig) -> tuple[LookConfi
     norm = _normalize(str(prompt))
     tokens = _tokens(norm)
     token_values = [tok for tok, _, _ in tokens]
+    # Clause segmentation shared by warmth exclusion and the clause rules.
+    fragments = [frag.strip() for frag in re.split(r"[.;?\n]+", str(prompt)) if frag.strip()]
 
     # --- preset selection -------------------------------------------------
     occurrences: list[tuple[int, str, str, bool]] = []  # pos, preset, token, weak
@@ -331,14 +359,20 @@ def parse_prompt_with_warnings(prompt: str, base: LookConfig) -> tuple[LookConfi
                         chars[i] = " "
         return "".join(chars), count
 
-    masked, n_very_warm = _mask_phrases(norm, _VERY_WARM_PHRASES)
+    # Warm/cool words inside background clauses never shift kelvin:
+    # background descriptors are recognised no-ops for the whole config.
+    warmth_parts: list[str] = []
+    for fragment in fragments:
+        cnorm = _normalize(fragment)
+        if not _is_background_clause(cnorm, _token_set(cnorm)):
+            warmth_parts.append(cnorm)
+    warmth_text = " . ".join(warmth_parts)  # " . " blocks cross-clause phrases
+    masked, n_very_warm = _mask_phrases(warmth_text, _VERY_WARM_PHRASES)
     masked, n_very_cool = _mask_phrases(masked, _VERY_COOL_PHRASES)
-    masked_tokens = _token_set(masked)
     # count occurrences (not just presence) on the masked text
     masked_token_list = [tok for tok, _, _ in _tokens(masked)]
     n_warm = sum(1 for tok in masked_token_list if tok in _WARM_WORDS)
     n_cool = sum(1 for tok in masked_token_list if tok in _COOL_WORDS)
-    _ = masked_tokens
     kelvin_delta = -800 * n_very_warm - 400 * n_warm + 800 * n_very_cool + 400 * n_cool
     if kelvin_delta:
         raw_kelvin = int(values["color_temperature_kelvin"]) + kelvin_delta
@@ -351,7 +385,6 @@ def parse_prompt_with_warnings(prompt: str, base: LookConfig) -> tuple[LookConfi
         _set("color_temperature_kelvin", clamped_kelvin)
 
     # --- clause-level concepts (key/fill/shadow/rim/spotlight/vignette) --
-    fragments = [frag.strip() for frag in re.split(r"[.;?\n]+", str(prompt)) if frag.strip()]
     soft_key = strong_key = fill_delicate = False
     rim_subtle = shadow_soft = shadow_strong = False
     spotlight_slight = vignette_slight = False
@@ -365,7 +398,7 @@ def parse_prompt_with_warnings(prompt: str, base: LookConfig) -> tuple[LookConfi
             rim_present = True
             if ctokens & _SUBTLE_WORDS:
                 rim_subtle = True
-        if "spotlight" in ctokens or _contains(cnorm, "spot light"):
+        if _is_spotlight_clause(cnorm, ctokens):
             spotlight_present = True
             if ctokens & _SLIGHT_WORDS:
                 spotlight_slight = True
@@ -378,7 +411,7 @@ def parse_prompt_with_warnings(prompt: str, base: LookConfig) -> tuple[LookConfi
                 shadow_soft = True
             if ctokens & _SHADOW_STRONG_WORDS:
                 shadow_strong = True
-        if _has_key_context(ctokens):
+        if _has_key_context(cnorm, ctokens):
             if ctokens & _SOFT_KEY_WORDS:
                 soft_key = True
             if ctokens & _STRONG_KEY_WORDS:
@@ -422,7 +455,7 @@ def parse_prompt_with_warnings(prompt: str, base: LookConfig) -> tuple[LookConfi
             _set("shadow_opacity", max(float(values["shadow_opacity"]), 0.40))
 
     # --- spotlight / vignette (negation > slight > mention) ---------------
-    if _negated(norm, r"spotlight"):
+    if _negated(norm, _SPOTLIGHT_PATTERN):
         _set("spotlight_strength", 0.0)
     elif spotlight_present:
         if spotlight_slight:
@@ -449,14 +482,17 @@ def parse_prompt_with_warnings(prompt: str, base: LookConfig) -> tuple[LookConfi
             or any(_contains(cnorm, p) for p in _VERY_WARM_PHRASES + _VERY_COOL_PHRASES)
             or _PERCENT_RE.search(cnorm) is not None
             or _LABELLED_RE.search(cnorm) is not None
-            or (_has_key_context(ctokens) and bool(ctokens & (_SOFT_KEY_WORDS | _STRONG_KEY_WORDS)))
+            or (
+                _has_key_context(cnorm, ctokens)
+                and bool(ctokens & (_SOFT_KEY_WORDS | _STRONG_KEY_WORDS))
+            )
             or bool(ctokens & _FILL_TOKENS)
             or "rim" in ctokens
             or "contorno" in ctokens
             or bool(ctokens & _SHADOW_TOKENS)
-            or "spotlight" in ctokens
+            or _is_spotlight_clause(cnorm, ctokens)
             or bool(ctokens & _VIGNETTE_TOKENS)
-            or bool(ctokens & _BACKGROUND_TOKENS)
+            or _is_background_clause(cnorm, ctokens)
             or _is_preservation_clause(cnorm, ctokens)
         )
         if not recognised:

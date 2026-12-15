@@ -43,8 +43,9 @@ def test_spec_it_prompt_yields_cinematic_left_soft_warm_subtle_rim():
     # discreta near rim -> exactly 0.08 (above 0, below cinematic 0.20)
     assert result.rim_light_strength == pytest.approx(0.08)
     assert result.rim_light_strength > 0
-    # warm occurrences: "studio grigio caldo" (-400) + "rim ... calda" (-400)
-    assert result.color_temperature_kelvin == 4800
+    # warm occurrences: background clause "studio grigio caldo" excluded;
+    # only the rim "calda" counts (-400 from cinematic 5600)
+    assert result.color_temperature_kelvin == 5200
     assert result.color_temperature_kelvin < 5600
     # morbida key clause -> cinematic key 0.65 * 0.8, applied once
     assert result.key_light_strength == pytest.approx(0.65 * 0.8)
@@ -64,7 +65,8 @@ def test_spec_en_prompt_same_key_outcomes():
     assert result.dramatic_intensity == 60
     assert result.light_direction == "left"
     assert result.rim_light_strength == pytest.approx(0.08)
-    assert result.color_temperature_kelvin == 4800
+    # background "warm grey studio" excluded; only the warm rim counts
+    assert result.color_temperature_kelvin == 5200
     assert result.key_light_strength == pytest.approx(0.65 * 0.8)
     assert result.fill_light_strength == pytest.approx(0.25 * 0.8)
     assert result.shadow_blur == 18
@@ -294,6 +296,62 @@ def test_result_always_validated():
     result = prompt_to_look_config("intensity 999%, warm warm warm warm", LookConfig())
     assert 0 <= result.dramatic_intensity <= 100
     assert 3200 <= result.color_temperature_kelvin <= 9000
+
+
+# --- fix round 1: background warmth exclusion + spot light concept ---------
+
+
+def test_warm_background_alone_is_noop():
+    base = LookConfig()
+    for prompt in (
+        "background: warm grey studio",
+        "sfondo: studio grigio caldo",
+        "fondo gris muy cálido",
+        "cool background: cold dark studio",
+    ):
+        result, warnings = parse_prompt_with_warnings(prompt, base)
+        assert result == base, prompt
+        assert result.color_temperature_kelvin == 5600, prompt
+        assert warnings == [], prompt
+
+
+def test_no_spot_light_two_word_negation():
+    result, warnings = parse_prompt_with_warnings("no spot light", LookConfig())
+    assert result.spotlight_strength == 0.0
+    assert warnings == []
+
+
+def test_bare_spot_light_two_word_concept():
+    result, warnings = parse_prompt_with_warnings("spot light", LookConfig(spotlight_strength=0.05))
+    assert result.spotlight_strength == pytest.approx(0.15)
+    assert warnings == []
+
+
+def test_spot_light_leggero_does_not_soften_key():
+    result, warnings = parse_prompt_with_warnings(
+        "spot light leggero", LookConfig(key_light_strength=0.55, spotlight_strength=0.4)
+    )
+    assert result.key_light_strength == pytest.approx(0.55)
+    assert result.spotlight_strength == pytest.approx(0.15)
+    assert warnings == []
+
+
+def test_soft_rim_light_does_not_soften_key():
+    result, warnings = parse_prompt_with_warnings(
+        "soft rim light", LookConfig(key_light_strength=0.55, rim_light_strength=0.10)
+    )
+    assert result.key_light_strength == pytest.approx(0.55)
+    # rim mentioned, no subtle word ("soft" is not one) -> max(current, 0.15)
+    assert result.rim_light_strength == pytest.approx(0.15)
+    assert warnings == []
+
+
+def test_explicit_soft_key_light_still_softens_key():
+    result = prompt_to_look_config(
+        "soft key light from the left", LookConfig(key_light_strength=0.55)
+    )
+    assert result.key_light_strength == pytest.approx(0.55 * 0.8)
+    assert result.light_direction == "left"
 
 
 # --- build_look precedence ---------------------------------------------------
