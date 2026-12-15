@@ -28,6 +28,7 @@ def test_load_example_settings_verbatim() -> None:
     assert settings.processing.precision == "fp32"
     assert settings.processing.max_long_edge == 768
     assert settings.processing.batch_size == 1
+    assert settings.processing.temporal_strength == 0.5
     assert settings.processing.preserve_audio is True
     assert settings.processing.preserve_original_subject is True
     assert settings.background.mode == "image"
