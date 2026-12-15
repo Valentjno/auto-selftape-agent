@@ -2,16 +2,24 @@
 
 Task 1 ships the real ``doctor`` command; Task 3 adds the ``models``
 sub-app (``list|download|verify|licenses``) on top, leaving ``doctor``
-unchanged. Later tasks register further commands here incrementally.
+unchanged. Task 7 adds the ``settings`` sub-app
+(``show|set|reset``) for the persistent user settings file. Later tasks
+register further commands here incrementally.
 
 ``doctor`` is a diagnostic report: it prints whatever it found (including
 ``MISSING`` for absent ffmpeg/ffprobe) and **always exits 0**, so it can
 be used in install scripts and CI smoke checks on GPU-less machines. A
 non-zero exit is reserved for the probe itself crashing. The ``models``
-commands, by contrast, exit non-zero when a download/verification fails.
+and ``settings set`` commands exit non-zero (cleanly, no traceback) when
+a download/verification/settings operation fails.
 """
 
+from pathlib import Path
+from typing import Annotated, NoReturn
+
 import typer
+import yaml
+from pydantic import BaseModel, ValidationError
 from rich.console import Console
 from rich.table import Table
 
@@ -26,6 +34,7 @@ from auto_selftape_agent.model_manager import (
     show_model_license,
     verify_model,
 )
+from auto_selftape_agent.settings import Settings, load_settings, save_settings
 
 app = typer.Typer(
     name="auto-selftape",
@@ -190,6 +199,188 @@ def models_download(
         console.print(licence)
     if failed:
         raise typer.Exit(code=1)
+
+
+# ---------------------------------------------------------------------------
+# settings sub-app (Task 7)
+#
+# Effective config = the user settings file (`config/user_settings.yaml`,
+# or `--settings-file PATH`) when it exists, else the packaged
+# `config/default.yaml`. `settings reset` overwrites the user file with
+# that same packaged default — one source of truth for both fallback
+# and reset. Note: unknown YAML keys *inside* a settings file are still
+# silently ignored by Pydantic (Task 1 policy, unchanged here); only
+# `settings set` validates its dotted key explicitly and errors.
+# ---------------------------------------------------------------------------
+
+settings_app = typer.Typer(
+    name="settings",
+    help="Show, change, or reset persistent user settings.",
+    no_args_is_help=True,
+)
+app.add_typer(settings_app, name="settings")
+
+_SETTINGS_FILE_HELP = "Path to the user settings YAML (default: config/user_settings.yaml)."
+
+
+def _repo_root() -> Path:
+    """Repo root resolved from this file's location (same style as
+    ``config._default_presets_dir``: this file is ``src/auto_selftape_agent/cli.py``)."""
+    return Path(__file__).resolve().parents[2]
+
+
+def _packaged_settings_path() -> Path:
+    return _repo_root() / "config" / "default.yaml"
+
+
+def _user_settings_path(settings_file: Path | None) -> Path:
+    if settings_file is not None:
+        return Path(settings_file)
+    return _repo_root() / "config" / "user_settings.yaml"
+
+
+def _load_packaged_settings() -> Settings:
+    path = _packaged_settings_path()
+    if path.is_file():
+        return load_settings(path)
+    return Settings()
+
+
+def _load_effective_settings(path: Path) -> tuple[Settings, str]:
+    """Return ``(settings, source_label)`` for display/notes."""
+    if path.is_file():
+        return load_settings(path), f"user settings ({path})"
+    return _load_packaged_settings(), f"packaged defaults ({_packaged_settings_path()})"
+
+
+def _settings_fail(message: str) -> NoReturn:
+    Console().print(f"Error: {message}", style="red")
+    raise typer.Exit(code=1)
+
+
+def _validate_settings_key(key: str) -> list[str]:
+    """Walk ``key`` over the ``Settings`` model fields.
+
+    Raises ``ValueError`` for empty components or any unknown segment —
+    explicit path validation, unlike the silent-ignore policy for
+    unknown YAML keys inside settings files.
+    """
+    parts = key.split(".")
+    if not key or any(not part for part in parts):
+        raise ValueError(f"unknown settings key {key!r}")
+    model: type[BaseModel] = Settings
+    for index, part in enumerate(parts):
+        fields = model.model_fields
+        if part not in fields:
+            raise ValueError(
+                f"unknown settings key {key!r} (no field {part!r} on {model.__name__})"
+            )
+        annotation = fields[part].annotation
+        if index < len(parts) - 1:
+            if isinstance(annotation, type) and issubclass(annotation, BaseModel):
+                model = annotation
+            else:
+                raise ValueError(f"unknown settings key {key!r} ({part!r} is not a settings group)")
+    return parts
+
+
+def _get_nested(data: dict, parts: list[str]) -> object:
+    current: object = data
+    for part in parts:
+        current = current[part]  # type: ignore[index]
+    return current
+
+
+def _set_nested(data: dict, parts: list[str], value: object) -> None:
+    current = data
+    for part in parts[:-1]:
+        current = current[part]
+    current[parts[-1]] = value
+
+
+@settings_app.command("show")
+def settings_show(
+    settings_file: Annotated[
+        Path | None, typer.Option("--settings-file", help=_SETTINGS_FILE_HELP)
+    ] = None,
+) -> None:
+    """Print the effective config as YAML, with a `# Source:` note line.
+
+    Source is the user settings file when it exists, otherwise the
+    packaged defaults in ``config/default.yaml``. Writes no files.
+    """
+    target = _user_settings_path(settings_file)
+    try:
+        effective, source_label = _load_effective_settings(target)
+    except (ValidationError, ValueError, yaml.YAMLError, OSError) as exc:
+        _settings_fail(f"could not load settings from {target}: {exc}")
+    typer.echo(f"# Source: {source_label}")
+    typer.echo(yaml.safe_dump(effective.model_dump(mode="json"), sort_keys=False), nl=False)
+
+
+@settings_app.command("set")
+def settings_set(
+    key: str = typer.Argument(..., help="Dotted Settings path, e.g. look.preset."),
+    value: str = typer.Argument(..., help="New value (parsed as YAML: ints/bools/strings)."),
+    settings_file: Annotated[
+        Path | None, typer.Option("--settings-file", help=_SETTINGS_FILE_HELP)
+    ] = None,
+) -> None:
+    """Set one dotted settings key and persist it to the user settings file.
+
+    The file is created from the current effective config (packaged
+    defaults when no user file exists yet). Unknown keys and invalid
+    values exit 1 with a clean error and leave the file unchanged.
+    """
+    try:
+        parts = _validate_settings_key(key)
+    except ValueError as exc:
+        _settings_fail(str(exc))
+    try:
+        parsed = yaml.safe_load(value)
+    except yaml.YAMLError as exc:
+        _settings_fail(f"invalid value for {key!r}: {exc}")
+
+    target = _user_settings_path(settings_file)
+    try:
+        effective, _source = _load_effective_settings(target)
+    except (ValidationError, ValueError, yaml.YAMLError, OSError) as exc:
+        _settings_fail(f"could not load settings from {target}: {exc}")
+
+    data = effective.model_dump()
+    _set_nested(data, parts, parsed)
+    try:
+        updated = Settings(**data)
+    except ValidationError as exc:
+        first = exc.errors()[0] if exc.errors() else {}
+        detail = first.get("msg", str(exc))
+        _settings_fail(f"invalid value for {key!r}: {detail}")
+
+    save_settings(updated, target)
+    resulting = _get_nested(updated.model_dump(mode="json"), parts)
+    typer.echo(f"Set {key} to {resulting}")
+
+
+@settings_app.command("reset")
+def settings_reset(
+    settings_file: Annotated[
+        Path | None, typer.Option("--settings-file", help=_SETTINGS_FILE_HELP)
+    ] = None,
+) -> None:
+    """Overwrite the user settings file with the packaged defaults.
+
+    The packaged source is ``config/default.yaml`` — the same fallback
+    ``settings show`` uses when no user file exists. Non-interactive.
+    """
+    target = _user_settings_path(settings_file)
+    try:
+        packaged = _load_packaged_settings()
+    except (ValidationError, ValueError, yaml.YAMLError, OSError) as exc:
+        _settings_fail(f"could not load packaged defaults: {exc}")
+    save_settings(packaged, target)
+    typer.echo(
+        f"Settings reset to packaged defaults ({_packaged_settings_path()}). Written to {target}."
+    )
 
 
 def main() -> None:
