@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Model weights — never commit (downloaded separately, see models/README.md)
+models/*.ckpt
+models/*.pth
+models/*.pt
+models/*.onnx
+models/*.bin
+!models/README.md
+!models/registry.yaml
+!models/.gitkeep
+
+# Demo / user media — never commit stock video or personal videos
+examples/input/*.mp4
+examples/input/*.mov
+outputs/
+assets/generated/*
+!assets/generated/.gitkeep
+
+# Runtime cache and local settings
+.cache/
+config/user_settings.yaml
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Secrets
+.env
