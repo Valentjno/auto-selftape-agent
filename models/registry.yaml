@@ -10,6 +10,17 @@
 # Task 1 filename `modnet_portrait.ckpt`. Upstream licence Apache-2.0
 # (upstream LICENSE + README "License" section, covering code+models).
 #
+# Task 4 variant comparison (2026-12-15): the upstream webcam checkpoint
+# `modnet_webcam_portrait_matting.ckpt` (Drive id
+# 1Nf1ZxeJZJL8Qx9KadcYYyEmmlKhTADxX, sha256
+# 913b82b66558db39b6286c150f809017d7528c872b156eb14333c9c6cb52108b,
+# same 751-key architecture) was benchmarked head-to-head against the
+# photographic checkpoint below on the Pexels demo clip: mask variation
+# 0.00790 (photographic) vs 0.00801 (webcam), stills equally clean on hair
+# edges. Decision: KEEP photographic as the registry default (no swap);
+# if a future task swaps, change url/sha256 below to the webcam values,
+# re-run `models download modnet` + `verify`, and update this comment.
+#
 # WARNING: the remaining entries (vitmatte_s, sam2_tiny) still carry the
 # literal placeholder DA_CONFIGURARE_DOPO_VERIFICA_DELLA_FONTE with
 # `sha256: null` and `verified: false`; they stay disabled until their
