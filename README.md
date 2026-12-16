@@ -33,13 +33,31 @@ panels so the differences are actually visible.
 
 ![Before/after at high resolution: original 4K frame next to the same frame with background replaced and cinematic lighting](assets/examples-before-after.jpg)
 
-### Lighting: direction and drama
+### Choose your look: one parameter at a time
 
-![Lighting grid: left, central and right key light at intensity 35, left and central dramatic at 85, and the natural preset](assets/examples-lighting.jpg)
+Same frame, one variable changed per row — pick by eye, then set it with
+`auto-selftape light set …` (persistent) or the matching `--prompt` (one run).
 
-Same frame, six looks: key light from the left, centre, or right
-(`--direction`), plus dramatic intensity (`--intensity 85`) and the `natural`
-preset. Notice where the shadow falls and which side of the face/rim lights up.
+**Direction** — where the key light comes from (watch the lit side of the
+face, the rim, and where the shadow falls):
+
+![Direction comparison: left, central and right key light at professional intensity 35](assets/examples-direction.jpg)
+
+**Intensity** — `dramatic_intensity` 0 → 100 scales key, shadow, spotlight
+and vignette (frontal light, professional base):
+
+![Intensity comparison: frontal light at dramatic intensity 0, 35, 70 and 100](assets/examples-intensity.jpg)
+
+**Presets** — `natural`, `professional`, `cinematic`, `dramatic`, `audition`
+(each at its own base values, left key):
+
+![Preset comparison: natural, professional, cinematic, dramatic and audition presets on the same frame](assets/examples-presets.jpg)
+
+**Warmth** — colour temperature: warm 3200 K, neutral 5600 K, cool 8000 K
+(frontal, professional base):
+
+![Warmth comparison: warm 3200K, neutral 5600K and cool 8000K colour temperatures](assets/examples-warmth.jpg)
+
 Try it yourself: `auto-selftape light set --direction center --intensity 85`,
 then `auto-selftape light show`.
 
