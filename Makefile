@@ -1,4 +1,4 @@
-.PHONY: help install test lint format doctor clean
+.PHONY: help install test lint format doctor verify clean
 
 PYTHON := $(shell if [ -x .venv/bin/python ]; then echo .venv/bin/python; else echo python3; fi)
 
@@ -20,6 +20,9 @@ format: ## Format code with ruff
 
 doctor: ## Print the hardware/environment report
 	bash scripts/doctor.sh
+
+verify: ## Run doctor + lint + full test suite (scripts/verify.sh)
+	bash scripts/verify.sh
 
 clean: ## Remove caches and build artifacts (keeps .venv)
 	rm -rf .pytest_cache .ruff_cache build dist *.egg-info src/*.egg-info

@@ -1,179 +1,341 @@
 # auto-selftape-agent
 
-Local AI-powered background replacement and cinematic relighting for
-self-tape videos — fully local, WSL2-first, no uploads, no telemetry.
+![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)
+![Python 3.11–3.12](https://img.shields.io/badge/Python-3.11%20%E2%80%93%203.12-blue.svg)
+![WSL2](https://img.shields.io/badge/Environment-WSL2%20%7C%20Linux-lightgrey.svg)
 
-Replace your room background with a professional studio (or any
-image/video), keep your original performance and audio untouched, and
-grade the shot with deterministic procedural lighting — or just describe
-the look in words ("warm rim light from the right").
+Local AI-powered background replacement and cinematic relighting for self-tape videos.
+Your video never leaves your machine: the person, performance, and audio are preserved
+exactly — only the background is replaced and the lighting is graded on top.
+
+> [!IMPORTANT]
+> **Agent-first:** the fastest way to set this up is to hand the prompt in
+> [For coding agents](#for-coding-agents-opencode-codex-claude-code-etc) to a coding
+> agent (OpenCode, Codex, Claude Code, …). Everything it runs is also documented
+> below for running it alone, and every step is re-runnable.
+
+## For coding agents (OpenCode, Codex, Claude Code, etc.)
+
+Copy everything in this block and paste it into your coding agent, opened at the
+repository root:
+
+```text
+You are working in a fresh checkout of auto-selftape-agent (local AI background
+replacement for self-tape videos, WSL2-first). Set it up and prove it works
+end-to-end. Do not edit application code unless a verification step below fails
+because of a real bug — and report any fix you make.
+
+1. Verify the environment: WSL2 + Ubuntu 24.04, Python 3.11–3.12, ffmpeg and
+   ffprobe on PATH, and an NVIDIA GPU via the Windows host driver. Never install
+   a Linux NVIDIA driver inside WSL.
+2. Run `bash scripts/install_wsl.sh`, activate with `source .venv/bin/activate`,
+   then run `auto-selftape doctor` and show me the full report. If something is
+   missing, fix the environment — do not hide it by editing code.
+3. Download and verify the model: `auto-selftape models download modnet`, then
+   `auto-selftape models verify` and `auto-selftape models licenses`. Never invent
+   checkpoint URLs or hashes; model weights stay out of Git.
+4. Run `bash scripts/verify.sh`. Doctor, lint, and the full test suite must pass.
+5. Prepare the demo input with `bash scripts/download_demo.sh` and follow its
+   guidance (the Pexels demo video is downloaded manually by the user into
+   examples/input/ — never scrape it or bundle it in the repo). If the file is
+   already there, continue.
+6. Run `bash scripts/run_demo.sh`. Confirm outputs/demo/result.mp4 is a playable
+   H.264 video, and show me outputs/demo/report.json (device, model,
+   empty-mask ratio, warnings, fallbacks).
+7. Report back: the doctor summary, test result, demo result (frames processed,
+   elapsed time, warnings/fallbacks), and anything you fixed. Do not claim
+   success for steps you did not actually run.
+```
+
+With OpenCode, the same prompt runs non-interactively from the repository root:
+
+```bash
+opencode run "Paste the prompt above here"
+# add --auto to auto-approve permission prompts OpenCode does not deny
+```
+
+With Codex, Claude Code, or any other coding agent, paste the prompt block into
+an interactive session opened at the repository root. The agent needs shell
+access to run the scripts above.
+
+What you should get: a working `.venv`, a verified MODNet checkpoint in
+`models/`, a passing test suite, and `outputs/demo/` containing `result.mp4`,
+`before_after.png`, `alpha_preview.mp4`, `report.json`, and `diagnostics/`.
 
 ## Features
 
-- Portrait matting with MODNet (verified checkpoint, SHA-256 checked),
-  edge refinement and causal temporal stabilization (no flicker).
-- Procedural `default_studio` background generated automatically, or any
-  custom image/video background (cover-fit).
-- Cinematic relighting: key/fill/rim light, cast shadow, spotlight,
-  vignette, colour temperature — subject pixels are never generatively
-  altered.
-- Natural-language looks: `--prompt` maps words to a validated
-  `LookConfig` (no LLM involved).
-- Audio preserved by stream copy; JSON run report + diagnostics PNGs for
-  every run, plus an alpha-preview video in diagnostics/demo runs
-  (`--diagnostics`).
-- CUDA with an automatic OOM fallback (halve inference size → CPU), and
-  an empty-mask guard that refuses to emit an empty-subject video.
-
-## Screenshots / Demo
-
-Demo outputs are generated locally (no screenshots are bundled in git):
-
-```bash
-bash scripts/run_demo.sh   # see docs/DEMO.md
-```
-
-Then inspect `outputs/demo/before_after.png` (original | result,
-mid-frame) and play `outputs/demo/result.mp4` / `alpha_preview.mp4`.
-The demo input is a Pexels clip you download manually — see
-`examples/README.md` (never bundled, never scraped).
-
-## How It Works
-
-```
-probe -> device/model/checkpoint -> predict (MODNet) -> refine
-      -> temporal EMA stabilize -> apply_look (composite + grade)
-      -> encode H.264 (libx264 CRF 18; OpenCV mp4v only as a reported
-         fallback, and for the diagnostics-only alpha preview)
-      -> mux audio -> report + diagnostics
-```
-
-Details: `docs/ARCHITECTURE.md` (including why EMA won over optical
-flow: −22.8% mask variation on the real clip at strength 0.7).
+- Automatic background replacement with a professional studio background
+  (`default_studio`), or your own image/video background — changeable persistently
+  in Settings.
+- Hair-aware portrait matting (MODNet) with alpha refinement and temporal
+  stabilization (no flicker), preserving the original person exactly — nothing
+  is regenerated.
+- Procedural cinematic lighting: key/fill/rim light, cast shadow, spotlight,
+  vignette, colour temperature, and colour matching — driven by presets or a
+  natural-language prompt.
+- Original audio preserved; output encoded as H.264 (CRF 18) with MP4V fallback.
+- Fully local processing on GPU (CUDA) with CPU fallback and automatic
+  out-of-memory recovery. Every run writes a JSON report and diagnostics.
+- One CLI (`auto-selftape`) plus a Python agent API; no web service required,
+  no telemetry, no uploads.
 
 ## Requirements
 
-- Windows 11 host with NVIDIA driver **on Windows only** (+ WSL2), or a
-  plain Linux machine. CPU fallback works (slowly).
-- Python 3.11–3.12, ffmpeg/ffprobe on PATH.
-- ~6 GB VRAM is comfortable: measured peak VRAM for inference is 219 MB.
+| Requirement | Notes |
+|---|---|
+| Windows 11 host + WSL2 | Ubuntu 24.04 LTS (see [Windows setup](docs/WINDOWS_SETUP.md)) |
+| NVIDIA GPU (optional) | Reference profile: 6 GB VRAM. The Windows-installed driver is exposed to WSL — see [GPU setup](#gpu-setup) |
+| Python | `>=3.11, <3.13` (3.11 and 3.12 are CI-tested) |
+| FFmpeg + ffprobe | System packages on PATH (the installer checks and tells you how to add them) |
+| Disk | Several GB free for the venv (PyTorch wheel ≈ 770 MB) and the ~26 MB model |
 
-## WSL2 Installation
+> [!WARNING]
+> Install the NVIDIA driver **on Windows only**. WSL uses the Windows driver
+> through NVIDIA's WSL support — never install a Linux NVIDIA driver inside WSL.
+
+## Installation
+
+Everything below is idempotent: re-running a step is safe and will not duplicate
+or corrupt state.
 
 ```bash
-bash scripts/install_wsl.sh
+git clone https://github.com/YOUR_USERNAME/auto-selftape-agent.git
+cd auto-selftape-agent
+
+bash scripts/install_wsl.sh     # creates .venv, installs a CUDA-compatible PyTorch, runs doctor
 source .venv/bin/activate
-auto-selftape doctor
+
+auto-selftape doctor            # hardware/environment report (writes no files)
 ```
 
-See `docs/INSTALLATION_WSL.md` and `docs/WINDOWS_SETUP.md`.
+See [INSTALLATION_WSL.md](docs/INSTALLATION_WSL.md) for details, manual setup,
+and troubleshooting. Reference: [Microsoft — Install WSL](https://learn.microsoft.com/en-us/windows/wsl/install),
+[Ubuntu on WSL](https://ubuntu.com/wsl/docs/latest/howto/install-ubuntu-wsl2/),
+[NVIDIA — CUDA on WSL](https://docs.nvidia.com/cuda/wsl-user-guide/),
+[PyTorch — Get Started](https://pytorch.org/get-started/locally/),
+[FFmpeg downloads](https://ffmpeg.org/download.html).
 
-## GPU Setup
+### GPU setup
 
 ```bash
-auto-selftape doctor   # expect CUDA available True + your GPU named
+nvidia-smi   # must list your GPU inside WSL
 ```
 
-No Linux driver is ever installed inside WSL by our scripts.
-
-## Download Models
+Then confirm CUDA from Python:
 
 ```bash
-auto-selftape models download modnet
-auto-selftape models verify
+python -c "import torch; print(torch.cuda.is_available()); print(torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU')"
 ```
 
-Weights are never in git; every download is SHA-256 verified against
-`models/registry.yaml`. Licences: `docs/MODEL_LICENSES.md`.
+Expected: `True` and your GPU's name. No CUDA? The pipeline falls back to CPU —
+see [PERFORMANCE.md](docs/PERFORMANCE.md) for measured throughput expectations.
 
-## Quick Start
+## Models
+
+Model weights are **not** in this repository. They are downloaded locally,
+checksum-verified (SHA-256) before use, and recorded with their licence:
 
 ```bash
+auto-selftape models list               # registry: MODNet (enabled), ViTMatte-S / SAM 2 (optional, disabled)
+auto-selftape models download           # all enabled + verified models (or: models download modnet)
+auto-selftape models verify             # presence + SHA-256 check
+auto-selftape models licenses           # licence + source per model
+```
+
+> [!NOTE]
+> `models download` is re-runnable: an already-verified checkpoint is kept
+> as-is. See [MODELS.md](docs/MODELS.md) and [MODEL_LICENSES.md](docs/MODEL_LICENSES.md).
+
+## Quick start (run it alone)
+
+### Demo
+
+The demo uses a Pexels stock clip (a man sitting and talking to camera). Per the
+[Pexels licence](https://www.pexels.com/license/), the MP4 is **not** bundled in
+this repo — you download it once, manually, from the official page:
+
+```bash
+bash scripts/download_demo.sh   # prints the official URL and exact target path: examples/input/
+# download the video from the page it opens, then place the file in examples/input/
+
+bash scripts/run_demo.sh        # doctor → model check → demo → outputs/demo/
+```
+
+Expected outputs in `outputs/demo/`: `result.mp4` (background replaced,
+cinematic look, diagnostics on), `original.mp4`, `before_after.png`,
+`alpha_preview.mp4`, `report.json`, and `diagnostics/` frame/mask previews.
+The demo clip has no audio track, so the report correctly warns about that;
+audio preservation is covered by the test suite's sine-tone fixtures.
+See [DEMO.md](docs/DEMO.md) and [examples/README.md](examples/README.md).
+
+### Your own video
+
+```bash
+# Defaults: default_studio background + professional look, settings unchanged
 auto-selftape run --input input.mp4 --output output.mp4
+
+# Custom background (image or video), cinematic look, stronger intensity
 auto-selftape run --input input.mp4 --output output.mp4 \
-  --preset cinematic --background assets/backgrounds/default_studio.png
+  --background /path/to/studio.png --preset cinematic --intensity 60
+
+# Natural-language look (deterministic parser → validated config, never generative)
 auto-selftape run --input input.mp4 --output output.mp4 \
-  --prompt "warm rim light from the right, soft key light" --intensity 35
+  --prompt "Soft key light from the left, warm rim light, dramatic intensity 70"
 ```
 
-Per-run overrides never modify your settings file. Success prints the
-output path, report path and device/model; failures exit 1 with a clean
-`Error: ...` (no traceback).
+Every run prints progress and writes `<output>.report.json` next to the video
+plus a `<output>_diagnostics/` folder (frame 0 + mid-frame previews). Add
+`--diagnostics` to also keep an alpha-preview video.
 
-## Background Settings
+### From Python
 
-Default background is the generated `default_studio.png` (created
-automatically at your video's resolution when missing). Any image or
-video can be passed with `--background PATH`; set a persistent default
-via `settings set background.default_asset PATH`.
+```python
+from auto_selftape_agent.agent import run_job
 
-## Lighting Presets
+report = run_job(
+    "input.mp4",
+    "output.mp4",
+    prompt="Cinematic look, warm rim light from the left, intensity 60",
+)
+print(report.device, report.frames_processed, report.warnings)
+```
 
-`natural`, `professional` (default), `cinematic` (demo), `dramatic`,
-`audition` — see `docs/LIGHTING_SYSTEM.md` for every parameter.
+## Backgrounds and settings
 
-## Prompt-Based Look
-
-`--prompt` understands presets, direction, warmth, key/fill/rim/shadow
-words and intensity phrases in English (plus Italian/Spanish fragments),
-deterministically. Full rule table: `docs/PROMPT_GUIDE.md`.
-`--intensity` (0–100) overrides after the prompt.
-
-## CLI Reference
+By default the original background is always replaced with `default_studio`
+(a procedurally generated warm-grey studio, regenerated on demand). Persistent
+settings live in `config/user_settings.yaml` (created from
+`config/user_settings.example.yaml`); per-run CLI flags override them for one
+run only and never rewrite the file:
 
 ```bash
-auto-selftape doctor
-auto-selftape models list|download [NAME]|verify [NAME]|licenses
-auto-selftape settings show|set KEY VALUE|reset [--settings-file PATH]
-auto-selftape run --input IN --output OUT [--background P] [--preset NAME]
-                  [--intensity 0-100] [--prompt TEXT] [--settings-file P]
-                  [--diagnostics]
-auto-selftape demo [--input P]
-auto-selftape benchmark [--input P] [--frames N]   # default 60
+auto-selftape settings show
+auto-selftape settings set background.default_asset /path/to/my-studio.png
+auto-selftape settings set look.preset cinematic
+auto-selftape run --input input.mp4 --output output.mp4   # uses your settings
+auto-selftape settings reset                             # back to packaged defaults
 ```
 
-## Performance Notes
+Full key list and semantics: [SETTINGS.md](docs/SETTINGS.md).
 
-Measured on an RTX 3060 Laptop 6 GB: MODNet ≈ 38 ms/frame (219 MB peak
-VRAM); full pipeline ≈ 4.6 fps at 720×1280 (lighting-bound, not
-model-bound). Honest numbers and reproduction commands:
-`docs/PERFORMANCE.md`.
+## Lighting presets and prompt looks
 
-## Model Licenses
+| Preset | Intensity | Look |
+|---|---|---|
+| `professional` (default) | 35 | sober studio, soft light |
+| `natural` | 10 | neutral, realistic integration |
+| `cinematic` | 60 | contrast and depth, warm rim |
+| `dramatic` | 85 | directional light, strong shadows |
+| `audition` | 20 | clean background, natural light |
 
-MODNet code + checkpoint: Apache-2.0 (upstream ZHKKKe/MODNet).
-ViTMatte-S/SAM2 are disabled placeholders pending verification.
-See `docs/MODEL_LICENSES.md` and `THIRD_PARTY_NOTICES.md`.
+Prompts such as *"Crea un look cinematografico professionale. Luce principale
+morbida da sinistra. Rim light calda e molto discreta. Intensità drammatica:
+60%. Non modificare la performance."* are parsed deterministically (EN/ES/IT)
+into a validated look configuration — the person is never regenerated.
+Rule table and examples: [PROMPT_GUIDE.md](docs/PROMPT_GUIDE.md) ·
+parameters/formulas: [LIGHTING_SYSTEM.md](docs/LIGHTING_SYSTEM.md).
 
-## Privacy
+## CLI reference
 
-Fully local: no uploads, no telemetry. Only network use is the explicit
-model download. See `docs/PRIVACY.md`.
+```text
+auto-selftape doctor                                   # environment report
+auto-selftape models list|download [name]|verify|licenses
+auto-selftape settings show|set <key> <value>|reset
+auto-selftape run --input IN --output OUT [--background P] [--preset NAME]
+                [--intensity 0-100] [--prompt TEXT] [--settings-file P] [--diagnostics]
+auto-selftape demo                                     # staged demo under outputs/demo/
+auto-selftape benchmark [--frames N]                   # measured throughput table
+```
+
+`models` and `settings` commands accept `--settings-file` to use a non-default
+settings file. Run `auto-selftape <command> --help` for exact flags.
+
+## How it works
+
+```text
+input video ─► ffprobe analysis ─► MODNet matting (alpha matte, hair-aware)
+            ─► alpha refinement ─► temporal stabilization (causal EMA)
+            ─► background fit (cover) + alpha compositing
+            ─► procedural lighting (shadow, spotlight, vignette, key/fill,
+               colour temperature, rim) ─► H.264 encode + original audio mux
+            ─► JSON report + diagnostics previews
+```
+
+Safety rails are built in: one heavy model in VRAM at a time, CUDA OOM halving
+then CPU reload (recorded in the report), and an empty-mask guard that aborts
+instead of emitting an empty-subject video. Architecture and decisions:
+[ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Performance
+
+Measured on the reference machine (RTX 3060 Laptop, 6 GB): MODNet inference
+≈ 38 ms/frame; full pipeline ≈ 4.6 fps on the 720×1280 demo (112.7 s for
+523 frames) and ≈ 3.8 fps on the 60-frame benchmark — lighting-bound, not
+real-time, and honestly reported as such. Details and reproduction commands:
+[PERFORMANCE.md](docs/PERFORMANCE.md).
+
+## Verify everything works
+
+One re-runnable command — doctor report, lint, and the full test suite
+(262 tests; GPU/demo-dependent integration tests skip cleanly when their
+inputs are absent):
+
+```bash
+bash scripts/verify.sh    # or: make verify
+```
+
+## Project structure
+
+```text
+auto-selftape-agent/
+├── src/auto_selftape_agent/   # CLI, agent API, pipeline, lighting, model manager
+├── config/presets/            # natural / professional / cinematic / dramatic / audition
+├── models/registry.yaml       # model sources, versions, SHA-256, licences (weights not in Git)
+├── scripts/                   # install_wsl.sh · doctor.sh · verify.sh · run_demo.sh · …
+├── examples/                  # demo.yaml + manual-download instructions (no bundled video)
+├── benchmarks/                # measured-performance scripts
+├── tests/                     # unit + integration (fixtures generated at test time)
+└── docs/                      # architecture, installation, models, settings, privacy, …
+```
 
 ## Troubleshooting
 
-See `docs/TROUBLESHOOTING.md` (ffprobe, OOM fallback, checkpoint,
-empty-mask abort, Drive downloads, no-audio warning).
+- **`ffprobe` missing** — install the `ffmpeg` package (it provides both
+  `ffmpeg` and `ffprobe`); `doctor` shows exactly what is found/missing.
+- **Checkpoint missing** — run `auto-selftape models download`; the pipeline
+  refuses to start with an unverified model rather than guessing.
+- **CUDA out of memory** — automatic: resolution is halved once, then the model
+  reloads on CPU; the fallback is recorded in the report.
+- **Empty-mask abort** — no playable output is left behind; check the report
+  JSON and diagnostics previews for the failing frames.
+
+More: [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
+
+## Privacy
+
+Processing is fully local: videos are never uploaded, there is no telemetry,
+and models/videos you download stay on your machine. Details:
+[PRIVACY.md](docs/PRIVACY.md).
 
 ## Roadmap
 
-- Optional ViTMatte-S refinement / SAM2 tracking once checkpoints are
-  verified and adapters exist.
-- FP16 inference once separately tested.
-- A Web UI driving the same engine (future).
+- Optional ViTMatte-S refinement and SAM 2 tracking (registry placeholders are
+  ready; enabled only after per-model verification).
+- Web UI on top of the same engine (the CLI/agent API already expose everything it needs).
 
-## Contributing
+## References
 
-See `CONTRIBUTING.md` (venv, pytest, ruff; never commit media or
-checkpoints). Please follow the `CODE_OF_CONDUCT.md`;
-see `SECURITY.md` for vulnerability reporting.
+- MODNet — [upstream repository](https://github.com/ZHKKKe/MODNet) (architecture vendored with attribution; checkpoint verified from the official source — see `models/registry.yaml`)
+- Background Matting V2 (alternative, clean-plate only) — [repository](https://github.com/PeterL1n/BackgroundMattingV2)
+- ViTMatte (optional, disabled) — [repository](https://github.com/hustvl/ViTMatte) ·
+  SAM 2 (optional, disabled) — [repository](https://github.com/facebookresearch/sam2)
+- Demo video — [Man Sitting while Talking, Pexels](https://www.pexels.com/video/man-sitting-while-talking-4994144/) ([licence](https://www.pexels.com/license/); not bundled or redistributed)
+- [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) ·
+  [Creative Commons BY 4.0](https://creativecommons.org/licenses/by/4.0/) (documentation)
+- [FFmpeg](https://ffmpeg.org/) · [PyTorch](https://pytorch.org/get-started/locally/) ·
+  [Typer](https://typer.tiangolo.com/) · [Pydantic](https://docs.pydantic.dev/)
+- [Microsoft WSL documentation](https://learn.microsoft.com/en-us/windows/wsl/install) ·
+  [Ubuntu on WSL2](https://ubuntu.com/wsl/docs/latest/howto/install-ubuntu-wsl2/) ·
+  [NVIDIA CUDA on WSL](https://docs.nvidia.com/cuda/wsl-user-guide/)
 
-## License
-
-Code: Apache-2.0 (`LICENSE`). Models and demo media keep their own
-licences (see above) and are not distributed in this repository.
-
----
-
-Clone (placeholder until the remote exists):
-`git clone https://github.com/YOUR_USERNAME/auto-selftape-agent.git`
+Code: Apache-2.0 — see [LICENSE](LICENSE). Documentation: CC BY 4.0. External models and demo assets keep their own licences — see [MODEL_LICENSES.md](docs/MODEL_LICENSES.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Development rules: [CONTRIBUTING.md](CONTRIBUTING.md) · changes: [CHANGELOG.md](CHANGELOG.md) · security: [SECURITY.md](SECURITY.md).
