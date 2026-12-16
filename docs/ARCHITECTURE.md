@@ -72,16 +72,23 @@ shorter).
 `out_t = (1-strength)*raw_t + strength*out_{t-1}`. On the real Pexels
 clip (Task 5, 720×1280@25):
 
-- refined mask variation 0.007884 → 0.006083 at strength **0.7**
+- refined mask variation 0.007884 → 0.006083 at plain strength **0.7**
   (**−22.8%**, passing the ≥20% gate), drift 0.0034;
-- at strength 0.5 only −11.6% (fails the gate) — hence the packaged
-  default is **0.7** (`settings.processing.temporal_strength`);
+- at strength 0.5 only −11.6% (fails the gate).
+- Follow-up measurement (frames 150–189): plain EMA 0.7 trails moving
+  edges badly (error vs raw matte 0.44 at motion pixels — visible as a
+  shadow hugging a moving face). The shipped step is therefore
+  **motion-adaptive**: per-pixel strength collapses where coverage
+  changed sharply, trusting the raw matte at moving edges. At the
+  packaged default **0.85** it keeps −25% variation reduction with
+  motion-pixel error down to 0.28 (`settings.processing.temporal_strength`);
 - an optical-flow prototype measured *worse* (−2.9% / −4.9%), cost more,
   and added a heavy dependency, so `temporal/optical_flow.py` was
   deliberately **not** created (documented absence, YAGNI rule).
 
-Known cost of 0.7: roughly a 2-frame lag on very fast motion; users can
-lower it in settings.
+Known cost: the adaptive step still smooths static areas at the configured
+strength; users can lower it in settings if they prefer zero lag over
+flicker suppression.
 
 ## OOM policy
 

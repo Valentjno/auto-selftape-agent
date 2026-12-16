@@ -275,9 +275,9 @@ def test_cli_run_input_equals_output_clean_error(tmp_path):
     assert "Traceback" not in result.output
 
 
-def test_temporal_default_is_07():
-    assert Settings().processing.temporal_strength == pytest.approx(0.7)
+def test_temporal_default_is_085():
+    assert Settings().processing.temporal_strength == pytest.approx(0.85)
     loaded = load_settings(
         Path(__file__).resolve().parents[2] / "config" / "user_settings.example.yaml"
     )
-    assert loaded.processing.temporal_strength == pytest.approx(0.7)
+    assert loaded.processing.temporal_strength == pytest.approx(0.85)

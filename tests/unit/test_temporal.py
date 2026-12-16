@@ -83,6 +83,36 @@ def test_stabilization_ema_path_dtype_and_step_mean_preservation() -> None:
     assert float(out[-1][0, 0]) == pytest.approx(0.8, abs=0.01)
 
 
+def test_adaptive_smoothing_tracks_moving_edge_with_less_lag_than_plain_ema() -> None:
+    # A hard square translating 3 px/frame: plain EMA at high strength trails
+    # the leading/trailing edges (the visible shadow on a moving face). The
+    # motion-adaptive step must stay much closer to the raw matte exactly at
+    # the moving-edge pixels.
+    from auto_selftape_agent.temporal.smoothing import _ema_step
+
+    def _square(x0: int) -> np.ndarray:
+        a = np.zeros((32, 96), dtype=np.float32)
+        a[10:22, x0 : x0 + 10] = 1.0
+        return a
+
+    raw = [_square(4 + 3 * t) for t in range(20)]
+    adaptive = list(stabilize_masks(iter(raw), strength=0.85))
+    plain: list[np.ndarray] = []
+    prev = None
+    for a in raw:
+        prev = a if prev is None else _ema_step(prev, a, 0.85)
+        plain.append(prev)
+
+    def _motion_mad(stab: list[np.ndarray]) -> float:
+        errs = []
+        for t in range(1, len(raw)):
+            motion = np.abs(raw[t] - raw[t - 1]) > 0.3
+            errs.append(float(np.abs(stab[t] - raw[t])[motion].mean()))
+        return float(np.mean(errs))
+
+    assert _motion_mad(adaptive) < 0.7 * _motion_mad(plain)
+
+
 def test_stabilization_does_not_mutate_inputs() -> None:
     raw = [_field(0.2), _field(0.8), _field(0.2)]
     snapshot = [a.copy() for a in raw]
@@ -229,8 +259,9 @@ def test_mask_variation_shape_mismatch_raises() -> None:
 
 def test_example_yaml_loads_with_temporal_strength_default() -> None:
     settings = load_settings(EXAMPLE)
-    # Task 8 ruling: default 0.7 (real-clip EMA: -22.8% variation at 0.7 vs -11.6% at 0.5).
-    assert settings.processing.temporal_strength == pytest.approx(0.7)
+    # Motion-adaptive ruling: default 0.85 (real-clip: -25% variation with
+    # far less moving-edge lag than plain EMA 0.7 -- see stabilization module).
+    assert settings.processing.temporal_strength == pytest.approx(0.85)
 
 
 def test_temporal_strength_explicit_value_round_trips(tmp_path: Path) -> None:
@@ -242,7 +273,7 @@ def test_temporal_strength_explicit_value_round_trips(tmp_path: Path) -> None:
     legacy = tmp_path / "legacy.yaml"
     legacy.write_text("processing:\n  max_long_edge: 512\n", encoding="utf-8")
     loaded = load_settings(legacy)
-    assert loaded.processing.temporal_strength == pytest.approx(0.7)
+    assert loaded.processing.temporal_strength == pytest.approx(0.85)
     assert loaded.processing.max_long_edge == 512
 
 

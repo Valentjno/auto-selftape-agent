@@ -158,7 +158,7 @@ def run_pipeline(
     errors: list[str] = []
 
     max_long_edge = int(_setting(settings, "processing", "max_long_edge", 768))
-    temporal_strength = float(_setting(settings, "processing", "temporal_strength", 0.7))
+    temporal_strength = float(_setting(settings, "processing", "temporal_strength", 0.85))
     preserve_audio = bool(_setting(settings, "processing", "preserve_audio", True))
     precision = str(_setting(settings, "processing", "precision", "fp32") or "fp32")
     if precision != "fp32":

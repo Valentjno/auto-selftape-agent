@@ -35,7 +35,7 @@ Pydantic — a documented Task 1 policy.)
 | `processing.precision` | `fp32` | v0.1.0 implements FP32 only; setting `fp16` records a `precision 'fp16' not supported in v0.1.0; using fp32` fallback in the run report and the pipeline proceeds in FP32 (the adapter itself raises `NotImplementedError` if constructed directly with `fp16`) |
 | `processing.max_long_edge` | `768` | cap for MODNet inference size (px); halved on CUDA OOM |
 | `processing.batch_size` | `1` | frames per inference batch (pipeline is streaming, batch 1) |
-| `processing.temporal_strength` | **`0.7`** | causal EMA strength 0..1 (0 = off, 1 = frozen first frame). 0.7 is the measured default: on the real Pexels clip it cut mask variation by 22.8% vs 11.6% at 0.5 (Task 5 gate ≥20%). |
+| `processing.temporal_strength` | **`0.85`** | causal EMA strength 0..1 (0 = off, 1 = frozen first frame), motion-adaptive: pixels whose coverage changed sharply this frame trust the raw matte, so moving edges don't lag. 0.85 is the measured default: on the real Pexels clip it cut mask variation by ~25% while keeping moving-edge error far below plain EMA (see `temporal/stabilization.py`). |
 | `processing.preserve_audio` | `true` | stream-copy the input audio onto the output |
 | `processing.preserve_original_subject` | `true` | subject pixels come from the original frame (no generative alteration) |
 | `background.mode` | `image` | `image` or `video` background |
@@ -48,4 +48,4 @@ Pydantic — a documented Task 1 policy.)
 | `models.model_directory` | `models` | checkpoint directory |
 
 `config/user_settings.example.yaml` is the copy-me template; it omits
-`temporal_strength`, so the code default (0.7) applies.
+`temporal_strength`, so the code default (0.85) applies.

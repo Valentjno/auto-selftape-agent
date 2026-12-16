@@ -25,17 +25,23 @@ strength range, so per the pre-flight ruling the flow variant is not
 built. A throwaway Farneback flow-warped EMA prototype (unshipped)
 measured only -2.9% at 0.5 / -4.9% at 0.7: warping the previous matte
 forward preserves genuine motion deltas, which this metric counts.
-Caveat for Task 8: strength 0.7 adds roughly two frames of lag on fast
-motion (the variation/drift metrics do not measure lag), so the demo
-inspection must eyeball fast hands; ``temporal_strength`` stays user
-tunable (Settings default 0.7, per the Task 8 ruling).
+Lag measurement (post-Task 8 follow-up, demo frames 150-189, refined
+alphas): plain EMA at strength 0.7 reduces variation by 24.3% but its
+error against the raw matte at genuinely moving pixels
+(``|raw_t - raw_{t-1}| > 0.3``) is 0.44 -- the matte trails the subject
+by ~2 frames, visible as a shadow/fringe hugging the moving face. The
+shipped step is therefore motion-adaptive (see ``smoothing``): at
+strength 0.85 it keeps the flicker reduction (-25.1% variation) while
+cutting the motion-pixel error to 0.28. ``strength == 1.0`` remains the
+pinned plain-EMA boundary (constant first frame). Settings default is
+0.85; ``temporal_strength`` stays user tunable.
 """
 
 from collections.abc import Iterable, Iterator
 
 import numpy as np
 
-from auto_selftape_agent.temporal.smoothing import _ema_step
+from auto_selftape_agent.temporal.smoothing import _adaptive_ema_step
 
 
 def _validate_strength(strength: float) -> float:
@@ -62,13 +68,17 @@ def _validated_frame(frame: np.ndarray, expected_shape: tuple[int, ...] | None) 
 def stabilize_masks(alphas: Iterable[np.ndarray], strength: float) -> Iterator[np.ndarray]:
     """Causally EMA-smooth a stream of HxW alpha mattes.
 
-    ``out_0 = raw_0``; ``out_t = (1-strength)*raw_t + strength*out_{t-1}``.
+    ``out_0 = raw_0``; ``out_t = (1-strength)*raw_t + strength*out_{t-1}``
+    with a per-pixel motion-adaptive strength (see ``smoothing``): pixels
+    whose coverage changed sharply this frame trust ``raw_t`` so moving
+    edges do not lag, static pixels get the full ``strength`` smoothing.
     ``strength`` must be in ``[0, 1]`` (``ValueError`` otherwise, raised
     immediately without consuming the input): 0 = identity passthrough,
-    1 = constant first frame. Lazy generator semantics: the input is pulled
-    one frame at a time as outputs are consumed. Every frame must be 2D with
-    a consistent shape (``ValueError`` on mismatch). Outputs are float32,
-    clipped to ``[0, 1]``, and are independent copies.
+    1 = constant first frame (plain EMA boundary, adaptivity disabled).
+    Lazy generator semantics: the input is pulled one frame at a time as
+    outputs are consumed. Every frame must be 2D with a consistent shape
+    (``ValueError`` on mismatch). Outputs are float32, clipped to
+    ``[0, 1]``, and are independent copies.
     """
     blend = _validate_strength(strength)
 
@@ -82,7 +92,7 @@ def stabilize_masks(alphas: Iterable[np.ndarray], strength: float) -> Iterator[n
             if previous is None or blend == 0.0:
                 current = raw
             else:
-                current = _ema_step(previous, raw, blend)
+                current = _adaptive_ema_step(previous, raw, blend)
             previous = current
             yield current.copy()
 

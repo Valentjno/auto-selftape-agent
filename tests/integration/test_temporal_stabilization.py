@@ -3,10 +3,11 @@
 Runs only when the verified MODNet checkpoint and the user-downloaded Pexels
 demo video are present locally (both git-ignored); otherwise skips with a
 clear reason. Gate (frames 100-129, MODNet photographic at ``max_long_edge``
-768, refined alphas): plain EMA at strength 0.7 must reduce mask variation
-by >= 20% vs refined-raw with mean subject-fraction drift <= 0.02. (At the
-Settings default 0.5 the measured reduction is only ~11.6% -- see the Task 5
-report; 0.7 is the measured passing strength on this clip.)
+768, refined alphas): motion-adaptive EMA at strength 0.85 must reduce mask
+variation by >= 20% vs refined-raw with mean subject-fraction drift <= 0.02.
+(The adaptive step keeps plain-EMA flicker reduction while trusting the raw
+matte at genuinely moving edges; measured motion-pixel lag error drops from
+0.44 at plain 0.7 to 0.28 -- see the stabilization module docstring.)
 """
 
 from pathlib import Path
@@ -26,7 +27,7 @@ EXAMPLES_INPUT = REPO_ROOT / "examples" / "input"
 CLIP_GLOB = "pexels-4994144*.mp4"
 FIRST_FRAME = 100
 FRAME_COUNT = 30
-GATE_STRENGTH = 0.7
+GATE_STRENGTH = 0.85
 
 
 def _require_gate_prerequisites() -> tuple[Path, str]:

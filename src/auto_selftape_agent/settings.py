@@ -27,7 +27,9 @@ class ProcessingSettings(BaseModel):
     precision: Literal["fp32", "fp16"] = "fp32"
     max_long_edge: int = Field(default=768, ge=1)
     batch_size: int = Field(default=1, ge=1)
-    temporal_strength: float = Field(default=0.7, ge=0.0, le=1.0)
+    # Motion-adaptive EMA default: 0.85 measured -25% flicker variation with
+    # far less moving-edge lag than plain EMA 0.7 (see temporal.stabilization).
+    temporal_strength: float = Field(default=0.85, ge=0.0, le=1.0)
     preserve_audio: bool = True
     preserve_original_subject: bool = True
 
