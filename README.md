@@ -12,7 +12,8 @@ exactly — only the background is replaced and the lighting is graded on top.
 
 *Same performance — only the background and lighting change. Generated locally by
 `bash scripts/run_demo.sh` from the [Pexels demo clip](https://www.pexels.com/video/man-sitting-while-talking-4994144/)
-(not bundled in this repository).* 
+(not bundled in this repository). Self-tapes are landscape 16:9 — the pipeline is
+orientation-agnostic; the portrait stock clip is shown here as a 16:9 crop.* 
 
 > [!IMPORTANT]
 > **Agent-first:** the fastest way to set this up is to hand the prompt in
@@ -267,8 +268,8 @@ settings file. Run `auto-selftape <command> --help` for exact flags.
 
 *Every panel is the same real demo frame after that stage — input → MODNet alpha
 matte → refined + temporally stabilized alpha → composite over `default_studio` →
-final look. The shipped video is then H.264-encoded with the original audio muxed
-back, and a JSON report is written next to it.*
+final look (16:9 crop, like real self-tapes). The shipped video is then H.264-encoded
+with the original audio muxed back, and a JSON report is written next to it.*
 
 Safety rails are built in: one heavy model in VRAM at a time, CUDA OOM halving
 then CPU reload (recorded in the report), and an empty-mask guard that aborts
