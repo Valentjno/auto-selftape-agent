@@ -21,6 +21,36 @@ orientation-agnostic; this demo is a native 4K landscape clip.*
 > agent (OpenCode, Codex, Claude Code, …). Everything it runs is also documented
 > below for running it alone, and every step is re-runnable.
 
+## Examples
+
+Every image below is the **same real 4K frame** (Pexels demo clip
+[7415952](https://www.pexels.com/video/video-of-a-man-talking-7415952/), Kampus
+Production, [Pexels licence](https://www.pexels.com/license/)) rendered with
+different settings only — no code changes, no prompt tricks. High-resolution
+panels so the differences are actually visible.
+
+### Before / after
+
+![Before/after at high resolution: original 4K frame next to the same frame with background replaced and cinematic lighting](assets/examples-before-after.jpg)
+
+### Lighting: direction and drama
+
+![Lighting grid: left, central and right key light at intensity 35, left and central dramatic at 85, and the natural preset](assets/examples-lighting.jpg)
+
+Same frame, six looks: key light from the left, centre, or right
+(`--direction`), plus dramatic intensity (`--intensity 85`) and the `natural`
+preset. Notice where the shadow falls and which side of the face/rim lights up.
+Try it yourself: `auto-selftape light set --direction center --intensity 85`,
+then `auto-selftape light show`.
+
+### Default backgrounds: grey vs cream
+
+![Same frame composited over the shipped grey default background and the cream default background](assets/examples-backgrounds.jpg)
+
+The two shipped procedural defaults (`assets/backgrounds/default_studio_grey.png`,
+`default_studio_cream.png` at 1920×1080) — regenerated at native resolution
+(including 4K) when the pipeline creates `default_studio.png`.
+
 ## For coding agents (OpenCode, Codex, Claude Code, etc.)
 
 Copy everything in this block and paste it into your coding agent, opened at the
