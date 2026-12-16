@@ -99,7 +99,7 @@ Everything below is idempotent: re-running a step is safe and will not duplicate
 or corrupt state.
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/auto-selftape-agent.git
+git clone https://github.com/valentjno/auto-selftape-agent.git
 cd auto-selftape-agent
 
 bash scripts/install_wsl.sh     # creates .venv, installs a CUDA-compatible PyTorch, runs doctor

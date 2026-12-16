@@ -49,7 +49,7 @@ incolla lo stesso prompt in una sessione interattiva aperta nella root del repo.
 ## Uso manuale (senza agent)
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/auto-selftape-agent.git
+git clone https://github.com/valentjno/auto-selftape-agent.git
 cd auto-selftape-agent
 bash scripts/install_wsl.sh        # idempotente: ri-eseguibile senza danni
 source .venv/bin/activate
