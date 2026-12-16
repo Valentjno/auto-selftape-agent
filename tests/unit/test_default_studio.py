@@ -54,6 +54,20 @@ def test_default_studio_centre_brighter_than_corners(tmp_path: Path) -> None:
     assert centre > corners
 
 
+def test_default_studio_is_dark_and_textured(tmp_path: Path) -> None:
+    # Pin the dark-charcoal textured look (reference backdrop: overall mean
+    # ~82/255 with strong centre-to-corner falloff and visible grain).
+    path = tmp_path / "studio.png"
+    generate_default_studio(320, 240, path)
+    arr = np.asarray(Image.open(path).convert("L")).astype(np.float64)
+
+    assert float(arr.mean()) < 110.0  # dark overall, not a light grey wall
+    assert float(arr.std()) > 8.0  # mottled texture, not a flat gradient
+    centre = _patch_mean(arr, 108, 132, 148, 172)
+    corners = _patch_mean(arr, 0, 24, 0, 32)
+    assert centre > corners + 25.0  # strong soft-centre falloff
+
+
 def test_default_studio_no_pure_black_or_white_rows(tmp_path: Path) -> None:
     path = tmp_path / "studio.png"
     generate_default_studio(160, 120, path)

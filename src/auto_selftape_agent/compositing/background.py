@@ -1,9 +1,13 @@
 """Background sources: the procedural default studio, image/video loading.
 
 ``generate_default_studio`` lives here (pre-flight ruling for Task 6): a
-deterministic, original, procedurally generated warm-grey studio wall. It is
-a pure function of ``(width, height)`` -- same size always yields identical
-pixels and identical PNG bytes (no randomness, no timestamps).
+deterministic, original, procedurally generated dark charcoal-grey textured
+studio wall (soft centre light, darkened edges, mottled stone-like grain --
+the classic dark studio backdrop look). It is a pure function of
+``(width, height)`` -- same size always yields identical pixels and identical
+PNG bytes (fixed seed; no timestamps). A user-supplied file at the same
+``default_studio.png`` path (git-ignored) always takes precedence over the
+generated one when present.
 
 ``iter_background`` is the frame source consumed by the pipeline (Task 8):
 it always yields exactly ``ceil(fps * duration_s)`` uint8 RGB frames at the
@@ -38,32 +42,49 @@ VIDEO_SUFFIXES = frozenset({".mp4", ".mov", ".mkv", ".webm"})
 
 
 def _default_studio_array(width: int, height: int) -> np.ndarray:
-    """Warm-grey wall: vertical gradient + soft radial centre light.
+    """Dark charcoal textured wall: radial centre light + mottled grain.
 
-    Formula (all in float, rounded/clipped at the end):
+    Formula (all float32, rounded/clipped at the end; neutral grey, so the
+    same luminance is written to all three channels):
 
-    - base vertical gradient interpolates top ``(148, 140, 132)`` to bottom
-      ``(112, 105, 98)`` (warm grey) by row;
-    - radial light: centre ``(0.5*w, 0.45*h)``, Gaussian falloff with
-      ``sigma = 0.45 * max(w, h)``, adding up to ``(38, 34, 28)`` levels at
-      the centre (slightly warm). Corners sit near the base gradient, so the
-      centre is measurably brighter than every corner and no pixel approaches
-      pure black or white.
+    - normalised radius ``r = sqrt((2x-1)^2 + (2y-1)^2) / sqrt(2)`` in
+      ``[0, 1]`` (0 at centre, 1 at corners);
+    - base level ``(30 + 84 * exp(-r^2 / (2 * 0.62^2))) * (1 - 0.45 * r^4)``
+      -- centre ≈ 114, corners ≈ 29, broad soft falloff;
+    - texture: sum of three smoothed noise fields (normalised to unit std;
+      amplitudes 7 / 9 / 11 levels at downscale factors 3 / 12 / 40) plus
+      fine per-pixel grain (sigma 2.6), soft-clipped through
+      ``18 * tanh(x / 18)`` so texture never reaches pure black or white.
+
+    A fixed-seed RNG makes the output a pure function of ``(width, height)``.
     """
-    ys = np.linspace(0.0, 1.0, height, dtype=np.float64)[:, None]
-    top = np.array([148.0, 140.0, 132.0])
-    bottom = np.array([112.0, 105.0, 98.0])
-    base = top[None, None, :] + (bottom - top)[None, None, :] * ys[:, :, None]
+    rng = np.random.default_rng(0x5EED)
+    xs = np.linspace(0.0, 1.0, width, dtype=np.float32)[None, :]
+    ys = np.linspace(0.0, 1.0, height, dtype=np.float32)[:, None]
+    r = np.sqrt((2.0 * xs - 1.0) ** 2 + (2.0 * ys - 1.0) ** 2) / math.sqrt(2.0)
+    glow = np.exp(-(r * r) / (2.0 * 0.62**2))
+    base = (30.0 + 84.0 * glow) * (1.0 - 0.45 * r**4)
 
-    cx, cy = 0.5 * width, 0.45 * height
-    sigma = 0.45 * max(width, height)
-    grid_x = np.arange(width, dtype=np.float64)[None, :]
-    grid_y = np.arange(height, dtype=np.float64)[:, None]
-    dist2 = (grid_x - cx) ** 2 + (grid_y - cy) ** 2
-    glow = (
-        np.exp(-dist2 / (2.0 * sigma**2))[:, :, None] * np.array([38.0, 34.0, 28.0])[None, None, :]
+    def _smooth_noise(downscale: int, amplitude: float) -> np.ndarray:
+        small_h = max(1, height // downscale)
+        small_w = max(1, width // downscale)
+        small = rng.standard_normal((small_h, small_w)).astype(np.float32)
+        up = np.asarray(
+            Image.fromarray(small, mode="F").resize((width, height), Image.BICUBIC),
+            dtype=np.float32,
+        )
+        std = float(up.std()) or 1.0
+        return (up - float(up.mean())) / std * amplitude
+
+    texture = (
+        _smooth_noise(3, 7.0)
+        + _smooth_noise(12, 9.0)
+        + _smooth_noise(40, 11.0)
+        + rng.standard_normal((height, width)).astype(np.float32) * 2.6
     )
-    return np.clip(np.rint(base + glow), 0, 255).astype(np.uint8)
+    luminance = base + 18.0 * np.tanh(texture / 18.0)
+    grey = np.clip(np.rint(luminance), 0, 255).astype(np.uint8)
+    return np.repeat(grey[:, :, None], 3, axis=2)
 
 
 def generate_default_studio(width: int, height: int, path: Path) -> Path:

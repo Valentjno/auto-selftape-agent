@@ -214,7 +214,7 @@ print(report.device, report.frames_processed, report.warnings)
 ## Backgrounds and settings
 
 By default the original background is always replaced with `default_studio`
-(a procedurally generated warm-grey studio, regenerated on demand). Persistent
+(a procedurally generated dark charcoal textured studio, regenerated on demand). Persistent
 settings live in `config/user_settings.yaml` (created from
 `config/user_settings.example.yaml`); per-run CLI flags override them for one
 run only and never rewrite the file:

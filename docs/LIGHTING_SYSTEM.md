@@ -87,7 +87,7 @@ exact, `alpha ≡ 1` → foreground exact.
 ## Background sources
 
 - `generate_default_studio(w, h, path)` (`compositing.background`):
-  deterministic original warm-grey studio (vertical gradient + soft radial
+  deterministic original dark charcoal textured studio (soft radial
   centre light); identical bytes for identical sizes.
 - `load_background_image(path, (w, h))` / `iter_background(path, size, fps, duration)`:
   cover centre-crop fit (never stretched). Videos resample to constant fps
