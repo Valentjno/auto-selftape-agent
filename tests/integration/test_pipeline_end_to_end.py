@@ -6,9 +6,7 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parents[2]
-DEMO = (
-    REPO / "examples" / "input" / "pexels-4994144-man-sitting-while-talking-hd_720_1280_25fps.mp4"
-)
+DEMO = REPO / "examples" / "input" / "pexels-7415952-man-talking-uhd_3840_2160_25fps.mp4"
 CKPT = REPO / "models" / "modnet_portrait.ckpt"
 
 pytestmark = pytest.mark.skipif(

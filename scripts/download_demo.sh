@@ -5,7 +5,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
-EXPECTED="${ROOT_DIR}/examples/input/pexels-4994144-man-sitting-while-talking-hd_720_1280_25fps.mp4"
+EXPECTED="${ROOT_DIR}/examples/input/pexels-7415952-man-talking-uhd_3840_2160_25fps.mp4"
 
 if [ -f "${EXPECTED}" ]; then
     echo "Demo input found: ${EXPECTED}"
@@ -21,10 +21,10 @@ fi
 
 cat <<EOF
 Demo input not found. Download it MANUALLY from the official Pexels page:
-  https://www.pexels.com/video/man-sitting-while-talking-4994144/
+  https://www.pexels.com/video/video-of-a-man-talking-7415952/
 Licence: https://www.pexels.com/license/
 Then place the file in examples/input/ as:
-  pexels-4994144-man-sitting-while-talking-hd_720_1280_25fps.mp4
+  pexels-7415952-man-talking-uhd_3840_2160_25fps.mp4
 This project never scrapes or auto-downloads stock media.
 EOF
 exit 1

@@ -1,5 +1,5 @@
 # Demo configuration (Task 8). The input video is NOT bundled (Pexels
 # licence): download it manually — see examples/README.md.
-input: examples/input/pexels-4994144-man-sitting-while-talking-hd_720_1280_25fps.mp4
+input: examples/input/pexels-7415952-man-talking-uhd_3840_2160_25fps.mp4
 preset: cinematic
 output: outputs/demo/result.mp4

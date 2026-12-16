@@ -21,12 +21,7 @@ sys.path.insert(0, str(REPO / "src"))
 def _get_frame():
     import numpy as np
 
-    demo = (
-        REPO
-        / "examples"
-        / "input"
-        / "pexels-4994144-man-sitting-while-talking-hd_720_1280_25fps.mp4"
-    )
+    demo = REPO / "examples" / "input" / "pexels-7415952-man-talking-uhd_3840_2160_25fps.mp4"
     if demo.is_file():
         from auto_selftape_agent.video.reader import iter_frames
 

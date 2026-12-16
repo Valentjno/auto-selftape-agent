@@ -524,10 +524,10 @@ def _resolve_repo_path(value: str | Path) -> Path:
 _DEMO_INPUT_GUIDANCE = (
     "Demo input video not found.\n"
     "Download it manually from the official Pexels page:\n"
-    "  https://www.pexels.com/video/man-sitting-while-talking-4994144/\n"
+    "  https://www.pexels.com/video/video-of-a-man-talking-7415952/\n"
     "Licence: https://www.pexels.com/license/\n"
     "Download manually, then place the file in examples/input/ "
-    "(expected name: pexels-4994144-man-sitting-while-talking-hd_720_1280_25fps.mp4), "
+    "(expected name: pexels-7415952-man-talking-uhd_3840_2160_25fps.mp4), "
     "and re-run: auto-selftape demo"
 )
 
@@ -543,7 +543,7 @@ def demo(
 
     cfg = _load_demo_config()
     raw_input = input_path or cfg.get(
-        "input", "examples/input/pexels-4994144-man-sitting-while-talking-hd_720_1280_25fps.mp4"
+        "input", "examples/input/pexels-7415952-man-talking-uhd_3840_2160_25fps.mp4"
     )
     inp = (
         raw_input
@@ -679,9 +679,7 @@ def benchmark(
     work.mkdir(parents=True, exist_ok=True)
     cfg = _load_demo_config()
     demo_inp = _resolve_repo_path(
-        cfg.get(
-            "input", "examples/input/pexels-4994144-man-sitting-while-talking-hd_720_1280_25fps.mp4"
-        )
+        cfg.get("input", "examples/input/pexels-7415952-man-talking-uhd_3840_2160_25fps.mp4")
     )
     if input_path is not None:
         src = Path(input_path)

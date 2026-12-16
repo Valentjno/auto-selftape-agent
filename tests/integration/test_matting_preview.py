@@ -107,7 +107,7 @@ def test_adapter_predicts_on_real_person_frame_and_exports_preview(tmp_path: Pat
     if frame is None:
         pytest.skip(
             "no person video in examples/input/ (download the Pexels demo "
-            "4994144 there to enable the real-frame gate)"
+            "7415952 there to enable the real-frame gate)"
         )
 
     adapter = MODNetAdapter()  # default max_long_edge=768

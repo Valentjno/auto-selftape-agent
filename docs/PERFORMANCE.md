@@ -68,7 +68,10 @@ Matting inference itself stays capped by
 `processing.max_long_edge` (default 768) and is upscaled back, so edge
 sharpness at 4K is bounded by that cap unless you raise it (slower, more
 VRAM). Expect tens of minutes per minute of 4K footage on the reference
-machine: supported and lossless in structure, not fast.
+machine: supported and lossless in structure, not fast. Real-person check
+(the Pexels 4K demo clip, 80-frame excerpt, `cinematic`, generated grey
+background at native 3840×2160): 218 s elapsed (≈0.37 fps), empty-mask
+ratio 0.0, no fallbacks.
 
 Reproduce:
 

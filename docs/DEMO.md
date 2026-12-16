@@ -4,8 +4,11 @@
 
 1. Installed environment: `bash scripts/install_wsl.sh` + `source .venv/bin/activate`.
 2. Model: `auto-selftape models download modnet` (verify with `auto-selftape models verify`).
-3. Demo input: download Pexels 4994144 manually into `examples/input/`
-   (see `examples/README.md`; `bash scripts/download_demo.sh` checks).
+3. Demo input: download Pexels 7415952 ("Video of a Man Talking" by Kampus
+   Production, 3840×2160 @ 25 fps, landscape) manually into `examples/input/`
+   (see `examples/README.md`; `bash scripts/download_demo.sh` checks). The
+   full ~10 s 4K clip takes ~10 minutes to process on the reference machine —
+   trim to a few seconds with ffmpeg for a quick first check.
 
 ## Run
 

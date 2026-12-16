@@ -24,7 +24,7 @@ except ImportError:  # pragma: no cover - ai extra missing
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CHECKPOINT = REPO_ROOT / "models" / "modnet_portrait.ckpt"
 EXAMPLES_INPUT = REPO_ROOT / "examples" / "input"
-CLIP_GLOB = "pexels-4994144*.mp4"
+CLIP_GLOB = "pexels-7415952*.mp4"
 FIRST_FRAME = 100
 FRAME_COUNT = 30
 GATE_STRENGTH = 0.85
@@ -41,7 +41,7 @@ def _require_gate_prerequisites() -> tuple[Path, str]:
     videos = sorted(EXAMPLES_INPUT.glob(CLIP_GLOB)) if EXAMPLES_INPUT.is_dir() else []
     if not videos:
         pytest.skip(
-            "Pexels demo clip (pexels-4994144*.mp4) not in examples/input/; "
+            "Pexels demo clip (pexels-7415952*.mp4) not in examples/input/; "
             "the real-clip temporal gate needs that exact clip"
         )
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -82,8 +82,11 @@ def test_real_clip_stabilization_gate() -> None:
         adapter.unload()
 
     refined_variation = mask_variation(refined)
-    # Sanity band around the Task 4/5 recorded baseline (~0.0079 raw/refined).
-    assert 0.005 < refined_variation < 0.011, f"unexpected baseline {refined_variation}"
+    # Sanity band for the current 4K demo clip (frames 100-129 baseline
+    # measured 0.0017; other 30-frame windows on this clip measure up to
+    # 0.0064). The band only guards against gross breakage (dead/static or
+    # garbage mattes); the >=20% reduction + drift asserts below are the gate.
+    assert 0.001 < refined_variation < 0.011, f"unexpected baseline {refined_variation}"
 
     stabilized = list(stabilize_masks(iter(refined), strength=GATE_STRENGTH))
     stabilized_variation = mask_variation(stabilized)

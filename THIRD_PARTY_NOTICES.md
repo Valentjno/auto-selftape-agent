@@ -20,8 +20,8 @@
 
 ## Pexels demo video (not bundled)
 
-The demo clip (Pexels 4994144) is **not** part of this repository: it is
-downloaded manually from <https://www.pexels.com/video/man-sitting-while-talking-4994144/>
+The demo clip (Pexels 7415952) is **not** part of this repository: it is
+downloaded manually from <https://www.pexels.com/video/video-of-a-man-talking-7415952/>
 under the [Pexels Licence](https://www.pexels.com/license/) and placed
 in the git-ignored `examples/input/`. No stock media is redistributed
 here.

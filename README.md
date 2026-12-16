@@ -11,9 +11,9 @@ exactly — only the background is replaced and the lighting is graded on top.
 ![Demo before/after: original footage (left) vs. background replaced with cinematic lighting (right)](assets/demo-before-after.gif)
 
 *Same performance — only the background and lighting change. Generated locally by
-`bash scripts/run_demo.sh` from the [Pexels demo clip](https://www.pexels.com/video/man-sitting-while-talking-4994144/)
+`bash scripts/run_demo.sh` from the [Pexels demo clip](https://www.pexels.com/video/video-of-a-man-talking-7415952/)
 (not bundled in this repository). Self-tapes are landscape 16:9 — the pipeline is
-orientation-agnostic; the portrait stock clip is shown here as a 16:9 crop.* 
+orientation-agnostic; this demo is a native 4K landscape clip.*
 
 > [!IMPORTANT]
 > **Agent-first:** the fastest way to set this up is to hand the prompt in
@@ -162,7 +162,8 @@ auto-selftape models licenses           # licence + source per model
 
 ### Demo
 
-The demo uses a Pexels stock clip (a man sitting and talking to camera). Per the
+The demo uses a free Pexels stock clip — “Video of a Man Talking” by Kampus
+Production, native **3840×2160 @ 25 fps landscape** (the self-tape format). Per the
 [Pexels licence](https://www.pexels.com/license/), the MP4 is **not** bundled in
 this repo — you download it once, manually, from the official page:
 
@@ -177,7 +178,10 @@ Expected outputs in `outputs/demo/`: `result.mp4` (background replaced,
 cinematic look, diagnostics on), `original.mp4`, `before_after.png`,
 `alpha_preview.mp4`, `report.json`, and `diagnostics/` frame/mask previews.
 The demo clip has no audio track, so the report correctly warns about that;
-audio preservation is covered by the test suite's sine-tone fixtures.
+audio preservation is covered by the test suite's sine-tone fixtures. At
+native 4K the full ~10 s demo is a ~10-minute-class render on the reference
+GPU — trim the input to a few seconds with ffmpeg for a quick first check
+(measured excerpt: [PERFORMANCE.md](docs/PERFORMANCE.md)).
 See [DEMO.md](docs/DEMO.md) and [examples/README.md](examples/README.md).
 
 ### Your own video
@@ -273,7 +277,7 @@ settings file. Run `auto-selftape <command> --help` for exact flags.
 
 *Every panel is the same real demo frame after that stage — input → MODNet alpha
 matte → refined + temporally stabilized alpha → composite over `default_studio` →
-final look (16:9 crop, like real self-tapes). The shipped video is then H.264-encoded
+final look (native 4K landscape frame, like real self-tapes). The shipped video is then H.264-encoded
 with the original audio muxed back, and a JSON report is written next to it.*
 
 Safety rails are built in: one heavy model in VRAM at a time, CUDA OOM halving
@@ -344,7 +348,7 @@ and models/videos you download stay on your machine. Details:
 - Background Matting V2 (alternative, clean-plate only) — [repository](https://github.com/PeterL1n/BackgroundMattingV2)
 - ViTMatte (optional, disabled) — [repository](https://github.com/hustvl/ViTMatte) ·
   SAM 2 (optional, disabled) — [repository](https://github.com/facebookresearch/sam2)
-- Demo video — [Man Sitting while Talking, Pexels](https://www.pexels.com/video/man-sitting-while-talking-4994144/) ([licence](https://www.pexels.com/license/); not bundled or redistributed)
+- Demo video — [“Video of a Man Talking” by Kampus Production, Pexels](https://www.pexels.com/video/video-of-a-man-talking-7415952/) (3840×2160; [licence](https://www.pexels.com/license/); free to use, not bundled or redistributed)
 - [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) ·
   [Creative Commons BY 4.0](https://creativecommons.org/licenses/by/4.0/) (documentation)
 - [FFmpeg](https://ffmpeg.org/) · [PyTorch](https://pytorch.org/get-started/locally/) ·
