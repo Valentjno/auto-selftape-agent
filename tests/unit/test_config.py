@@ -144,6 +144,25 @@ def test_load_settings_missing_file_raises(tmp_path: Path) -> None:
         load_settings(tmp_path / "does-not-exist.yaml")
 
 
+def test_save_settings_is_atomic_on_replace_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    target = tmp_path / "user_settings.yaml"
+    save_settings(load_settings(EXAMPLE), target)
+    before = target.read_text(encoding="utf-8")
+
+    def _boom(src, dst):  # noqa: ANN001, ANN202
+        raise OSError("simulated replace failure")
+
+    monkeypatch.setattr("auto_selftape_agent.settings.os.replace", _boom)
+    with pytest.raises(OSError, match="simulated replace failure"):
+        save_settings(load_settings(EXAMPLE), target)
+
+    # Original file untouched, temp file cleaned up.
+    assert target.read_text(encoding="utf-8") == before
+    assert not (tmp_path / "user_settings.yaml.tmp").exists()
+
+
 def test_model_registry_modnet_verified_others_placeholder() -> None:
     # Task 3 verified MODNet's official source (real URL + SHA-256);
     # ViTMatte-S / SAM2 remain disabled placeholders.

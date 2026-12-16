@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Thin wrapper around `auto-selftape models download`.
-# Usage: bash scripts/download_models.sh [MODEL_NAME ...]
+# Usage: bash scripts/download_models.sh [NAME]
 # With no arguments it downloads every enabled+verified model in
 # models/registry.yaml (currently: modnet).
 set -euo pipefail

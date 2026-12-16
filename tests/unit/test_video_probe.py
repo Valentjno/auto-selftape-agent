@@ -95,7 +95,9 @@ def test_probe_video_missing_file_raises(tmp_path: Path) -> None:
 
 def test_probe_video_parses_ffprobe_json(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     path = _dummy_file(tmp_path)
-    _install_fake_ffprobe(monkeypatch, _payload())
+    # Stream duration deliberately differs from the format duration so the
+    # precedence assertion below can actually tell them apart.
+    _install_fake_ffprobe(monkeypatch, _payload(video_overrides={"duration": "9.900000"}))
 
     info = probe_video(path)
 
@@ -105,7 +107,7 @@ def test_probe_video_parses_ffprobe_json(tmp_path: Path, monkeypatch: pytest.Mon
     assert info.height == 240
     assert info.fps == pytest.approx(30000 / 1001)
     assert info.frame_count == 123
-    # Format duration takes precedence over the stream duration.
+    # Format duration (4.1) takes precedence over the stream duration (9.9).
     assert info.duration_s == pytest.approx(4.1)
     assert info.has_audio is True
 

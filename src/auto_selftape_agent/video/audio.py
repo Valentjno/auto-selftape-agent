@@ -8,37 +8,24 @@ warning-not-error case: a video-only copy is written and ``False``
 is returned without raising.
 """
 
-import json
 import shutil
 import subprocess
 from pathlib import Path
 
+from auto_selftape_agent.video.probe import VideoProbeError, run_ffprobe_json
+
 
 def _has_audio_stream(path: Path) -> bool:
-    """Return True when ffprobe reports an audio stream in ``path``."""
-    ffprobe = shutil.which("ffprobe")
-    if ffprobe is None:
-        raise RuntimeError(
-            "ffprobe not found on PATH; install ffmpeg (provides ffmpeg+ffprobe) "
-            "and make sure it is on PATH, then retry"
-        )
+    """Return True when ffprobe reports an audio stream in ``path``.
+
+    Uses the shared ffprobe runner from :mod:`video.probe`; its
+    ``VideoProbeError`` is mapped to this module's ``RuntimeError``
+    contract at this boundary.
+    """
     try:
-        proc = subprocess.run(
-            [ffprobe, "-show_streams", "-of", "json", str(path)],
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=60,
-        )
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        raise RuntimeError(f"failed to run ffprobe for {path}: {exc}") from exc
-    if proc.returncode != 0:
-        detail = (proc.stderr or proc.stdout or "").strip()
-        raise RuntimeError(f"ffprobe failed for {path}: {detail}")
-    try:
-        data = json.loads(proc.stdout)
-    except (json.JSONDecodeError, TypeError) as exc:
-        raise RuntimeError(f"ffprobe returned invalid JSON for {path}: {exc}") from exc
+        data = run_ffprobe_json(path)
+    except VideoProbeError as exc:
+        raise RuntimeError(str(exc)) from exc
     streams = data.get("streams") or []
     return any(stream.get("codec_type") == "audio" for stream in streams)
 

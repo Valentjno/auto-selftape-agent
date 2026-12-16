@@ -65,6 +65,24 @@ def test_stabilization_outputs_float32_clipped_to_unit_range() -> None:
     assert float(out[1][0, 0]) == pytest.approx(0.0)
 
 
+def test_stabilization_ema_path_dtype_and_step_mean_preservation() -> None:
+    # Asymmetric step sequence (unlike the symmetric checkerboard above):
+    # the EMA output must stay float32/in-range on the blended path AND
+    # preserve the overall mean while tracking the step.
+    raw = [_field(0.2) for _ in range(20)] + [_field(0.8) for _ in range(20)]
+    out = list(stabilize_masks(iter(raw), strength=0.5))
+    assert len(out) == len(raw)
+    for frame in out:
+        assert frame.dtype == np.float32
+        assert float(frame.min()) >= 0.0
+        assert float(frame.max()) <= 1.0
+    raw_mean = float(np.mean([float(a.mean()) for a in raw]))
+    out_mean = float(np.mean([float(a.mean()) for a in out]))
+    assert abs(out_mean - raw_mean) <= 0.02
+    # Tracking: by the end of the high plateau the EMA has converged.
+    assert float(out[-1][0, 0]) == pytest.approx(0.8, abs=0.01)
+
+
 def test_stabilization_does_not_mutate_inputs() -> None:
     raw = [_field(0.2), _field(0.8), _field(0.2)]
     snapshot = [a.copy() for a in raw]

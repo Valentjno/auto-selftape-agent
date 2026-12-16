@@ -245,6 +245,14 @@ def _load_install_record(models_dir: Path) -> dict:
     try:
         data = json.loads(record_path.read_text(encoding="utf-8"))
     except (json.JSONDecodeError, OSError):
+        # Quarantine the unreadable record instead of silently discarding
+        # every model's provenance on the next write.
+        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S")
+        quarantined = record_path.with_name(f"{INSTALLED_RECORD_NAME}.corrupt-{stamp}")
+        try:
+            os.replace(record_path, quarantined)
+        except OSError:
+            pass
         return {}
     return data if isinstance(data, dict) else {}
 

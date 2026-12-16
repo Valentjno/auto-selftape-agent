@@ -74,7 +74,9 @@ def probe_hardware() -> HardwareInfo:
 
     try:
         import torch
-    except ImportError:
+    except Exception:
+        # A diagnostic probe must survive any broken torch install
+        # (missing, partial, or raising at import time), not just ImportError.
         torch = None  # type: ignore[assignment]
 
     if torch is not None:
@@ -142,13 +144,18 @@ def choose_device(config: object, info: HardwareInfo) -> Literal["cuda", "cpu"]:
     ``{"processing": {"device": "auto"}}`` (or ``{"device": "cpu"}``), or
     ``None`` (treated as ``"auto"``). ``"auto"`` picks CUDA when available
     and CPU otherwise; an explicit ``"cuda"`` request falls back to CPU
-    (documented, never crashes) when CUDA is unavailable.
+    (documented, never crashes) when CUDA is unavailable. An unknown
+    device string raises ``ValueError`` instead of being silently treated
+    as ``"auto"`` (the ``Settings`` file path cannot produce one — it is
+    ``Literal``-validated — but raw dict configs can).
 
     This is the *initial* choice only: the CUDA-OOM retry policy (free
     memory, retry at lower resolution, then CPU) lives in the pipeline
     task that owns rendering, which re-checks device availability here.
     """
     requested = _requested_device(config)
+    if requested not in {"auto", "cpu", "cuda"}:
+        raise ValueError(f"unknown device {requested!r}; expected 'auto', 'cpu' or 'cuda'")
     if requested == "cpu":
         return "cpu"
     return "cuda" if info.cuda_available else "cpu"

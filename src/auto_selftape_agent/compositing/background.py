@@ -13,8 +13,9 @@ semantics: scale to fill, centre-crop the overflow -- never stretched).
 - Image backgrounds (``.png/.jpg/.jpeg/.webp/.bmp``): the cover-fitted image
   is yielded unchanged for every frame.
 - Video backgrounds (``.mp4/.mov/.mkv/.webm``): frames are resampled to the
-  constant target ``fps`` by nearest-frame stepping (documented below),
-  looped when shorter than ``duration_s`` and trimmed when longer.
+  constant target ``fps`` by previous-frame-hold stepping (source frame
+  ``floor(i * src_fps / fps)``, documented below), looped when shorter
+  than ``duration_s`` and trimmed when longer.
 
 ``blur_background`` is the optional background-softening helper used by the
 lighting orchestration (``apply_look``); strength 0 is an exact identity.

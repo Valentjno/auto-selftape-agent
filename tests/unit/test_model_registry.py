@@ -62,3 +62,27 @@ def test_verify_model_missing_file(tmp_path):
 def test_load_registry_missing_file_raises(tmp_path):
     with pytest.raises((FileNotFoundError, ModelNotFoundError)):
         load_registry(tmp_path / "does_not_exist.yaml")
+
+
+def _write_registry(tmp_path, text: str):
+    path = tmp_path / "registry.yaml"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def test_load_registry_rejects_entry_without_name(tmp_path):
+    path = _write_registry(tmp_path, "models:\n  - enabled: true\n")
+    with pytest.raises(ValueError, match="missing required string field 'name'"):
+        load_registry(path)
+
+
+def test_load_registry_rejects_string_boolean(tmp_path):
+    path = _write_registry(tmp_path, 'models:\n  - name: toy\n    enabled: "false"\n')
+    with pytest.raises(ValueError, match="must be a boolean"):
+        load_registry(path)
+
+
+def test_load_registry_rejects_non_list_models(tmp_path):
+    path = _write_registry(tmp_path, "models:\n  toy: {}\n")
+    with pytest.raises(ValueError, match="must be a list"):
+        load_registry(path)

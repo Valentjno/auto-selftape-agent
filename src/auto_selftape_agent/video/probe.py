@@ -77,6 +77,43 @@ def _parse_int(value: object) -> int | None:
         return None
 
 
+def run_ffprobe_json(path: Path) -> dict:
+    """Run ffprobe (format+streams JSON) on ``path``; shared by probe/audio.
+
+    Raises :class:`VideoProbeError` when ffprobe is not on PATH, fails to
+    run, exits non-zero, or returns invalid JSON. Callers that need a
+    different exception type (``video.audio`` raises ``RuntimeError``) map
+    this error at their boundary.
+    """
+    path = Path(path)
+    ffprobe = shutil.which("ffprobe")
+    if ffprobe is None:
+        raise VideoProbeError(
+            "ffprobe not found on PATH; install ffmpeg (provides ffmpeg+ffprobe) "
+            "and make sure it is on PATH, then retry"
+        )
+    try:
+        proc = subprocess.run(
+            [ffprobe, "-show_format", "-show_streams", "-of", "json", str(path)],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=60,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise VideoProbeError(f"failed to run ffprobe for {path}: {exc}") from exc
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout or "").strip()
+        raise VideoProbeError(
+            f"ffprobe failed for {path}: {detail or f'exit code {proc.returncode}'}"
+        )
+    try:
+        data = json.loads(proc.stdout)
+    except (json.JSONDecodeError, TypeError) as exc:
+        raise VideoProbeError(f"ffprobe returned invalid JSON for {path}: {exc}") from exc
+    return data if isinstance(data, dict) else {}
+
+
 def probe_video(path: Path) -> VideoInfo:
     """Probe ``path`` with ffprobe and return its :class:`VideoInfo`.
 
@@ -88,35 +125,7 @@ def probe_video(path: Path) -> VideoInfo:
     if not path.is_file():
         raise VideoProbeError(f"video file not found: {path}")
 
-    ffprobe = shutil.which("ffprobe")
-    if ffprobe is None:
-        raise VideoProbeError(
-            "ffprobe not found on PATH; install ffmpeg (provides ffmpeg+ffprobe) "
-            "and make sure it is on PATH, then retry"
-        )
-
-    try:
-        proc = subprocess.run(
-            [ffprobe, "-show_format", "-show_streams", "-of", "json", str(path)],
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=60,
-        )
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        raise VideoProbeError(f"failed to run ffprobe for {path}: {exc}") from exc
-
-    if proc.returncode != 0:
-        detail = (proc.stderr or proc.stdout or "").strip()
-        raise VideoProbeError(
-            f"ffprobe failed for {path}: {detail or f'exit code {proc.returncode}'}"
-        )
-
-    try:
-        data = json.loads(proc.stdout)
-    except (json.JSONDecodeError, TypeError) as exc:
-        raise VideoProbeError(f"ffprobe returned invalid JSON for {path}: {exc}") from exc
-
+    data = run_ffprobe_json(path)
     streams = data.get("streams") or []
     video_stream = next((stream for stream in streams if stream.get("codec_type") == "video"), None)
     if video_stream is None:

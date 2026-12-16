@@ -417,7 +417,10 @@ def settings_set(
         detail = first.get("msg", str(exc))
         _settings_fail(f"invalid value for {key!r}: {detail}")
 
-    save_settings(updated, target)
+    try:
+        save_settings(updated, target)
+    except OSError as exc:
+        _settings_fail(f"could not save settings to {target}: {exc}")
     resulting = _get_nested(updated.model_dump(mode="json"), parts)
     typer.echo(f"Set {key} to {resulting}")
 
@@ -438,7 +441,10 @@ def settings_reset(
         packaged = _load_packaged_settings()
     except (ValidationError, ValueError, yaml.YAMLError, OSError) as exc:
         _settings_fail(f"could not load packaged defaults: {exc}")
-    save_settings(packaged, target)
+    try:
+        save_settings(packaged, target)
+    except OSError as exc:
+        _settings_fail(f"could not save settings to {target}: {exc}")
     typer.echo(
         f"Settings reset to packaged defaults ({_packaged_settings_path()}). Written to {target}."
     )

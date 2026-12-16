@@ -7,6 +7,7 @@ overrides (added in later tasks) must never rewrite this file unless the
 user explicitly runs a ``settings set`` command.
 """
 
+import os
 from pathlib import Path
 from typing import Literal
 
@@ -77,8 +78,19 @@ def load_settings(path: str | Path) -> Settings:
 
 
 def save_settings(settings: Settings, path: str | Path) -> None:
-    """Write validated settings to ``path`` as YAML, creating parent dirs."""
+    """Write validated settings to ``path`` as YAML, creating parent dirs.
+
+    The write is atomic: content goes to a sibling temp file first and is
+    then moved over the target with :func:`os.replace`, so a failed or
+    interrupted save never leaves a truncated settings file behind.
+    """
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
     text = yaml.safe_dump(settings.model_dump(mode="json"), sort_keys=False, allow_unicode=False)
-    target.write_text(text, encoding="utf-8")
+    tmp_path = target.with_name(target.name + ".tmp")
+    try:
+        tmp_path.write_text(text, encoding="utf-8")
+        os.replace(tmp_path, target)
+    except OSError:
+        tmp_path.unlink(missing_ok=True)
+        raise

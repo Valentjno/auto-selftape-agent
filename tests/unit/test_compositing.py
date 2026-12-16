@@ -98,6 +98,12 @@ def test_load_background_image_cover_portrait_into_landscape_centre_preserved(
     # Centre of the source (green band) must survive the cover crop.
     centre = out[18:22, 38:42]
     np.testing.assert_array_equal(centre, np.tile(np.array([0, 200, 0], dtype=np.uint8), (4, 4, 1)))
+    # Stronger: no pure-red or pure-blue source rows survive the crop
+    # (a stretch-fit would keep full-strength red/blue bands at the edges);
+    # edge rows are resize blends dominated by the centre band's green.
+    assert not bool(np.any(np.all(out == np.array([255, 0, 0], dtype=np.uint8), axis=2)))
+    assert not bool(np.any(np.all(out == np.array([0, 0, 255], dtype=np.uint8), axis=2)))
+    assert int(out[0, 40, 1]) > int(out[0, 40, 0])
 
 
 def test_load_background_image_solid_colour_any_size(tmp_path: Path) -> None:

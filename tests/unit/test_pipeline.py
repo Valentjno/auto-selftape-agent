@@ -5,6 +5,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+import torch
 from PIL import Image
 
 from auto_selftape_agent.lighting.config import LookConfig
@@ -58,10 +59,11 @@ def _bg(path: Path) -> Path:
 class FakeAdapter:
     name = "fake"
 
-    def __init__(self, *, empty=False, oom_once=False):
+    def __init__(self, *, empty=False, oom_once=False, oom_cuda=False):
         self.max_long_edge = 768
         self.empty = empty
         self.oom_once = oom_once
+        self.oom_cuda = oom_cuda
         self.calls = 0
         self.loaded_device = None
         self.predict_devices = []
@@ -74,6 +76,8 @@ class FakeAdapter:
         idx = self.calls
         self.calls += 1
         if self.oom_once and idx == 0:
+            raise RuntimeError("CUDA out of memory. Tried to allocate 100 MiB")
+        if self.oom_cuda and device == "cuda":
             raise RuntimeError("CUDA out of memory. Tried to allocate 100 MiB")
         h, w = frame.shape[:2]
         alpha = np.zeros((h, w), dtype=np.float32)
@@ -185,6 +189,22 @@ def test_pipeline_oom_once_retries(tmp_path):
     assert out.is_file()
     assert report.fallbacks
     assert adapter.max_long_edge == 384
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required for device=OOM path")
+def test_pipeline_second_oom_reloads_on_cpu(tmp_path):
+    inp = _make_clip(tmp_path / "in.mp4", audio=False)
+    bg = _bg(tmp_path / "bg.png")
+    out = tmp_path / "out.mp4"
+    adapter = FakeAdapter(oom_cuda=True)
+    settings = Settings(processing=ProcessingSettings(device="cuda", temporal_strength=0.7))
+    report = run_pipeline(inp, out, settings, LookConfig(), bg, adapter_factory=_factory(adapter))
+    assert out.is_file()
+    # First OOM halved the edge and retried on CUDA; the second reloaded on CPU.
+    assert adapter.loaded_device == "cpu"
+    assert adapter.predict_devices[0] == "cuda"
+    assert "cpu" in adapter.predict_devices
+    assert any("CPU" in text for text in report.fallbacks)
 
 
 def test_pipeline_generates_default_studio_when_missing(tmp_path):

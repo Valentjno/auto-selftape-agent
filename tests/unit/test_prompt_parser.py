@@ -202,6 +202,9 @@ def test_rim_variants():
     assert prompt_to_look_config("luz de contorno", base).rim_light_strength == pytest.approx(0.15)
     # subtle near rim -> exactly 0.08
     assert prompt_to_look_config("subtle rim light", base).rim_light_strength == pytest.approx(0.08)
+    assert prompt_to_look_config("discreet rim light", base).rim_light_strength == pytest.approx(
+        0.08
+    )
     assert prompt_to_look_config(
         "luz de contorno muy discreta", base
     ).rim_light_strength == pytest.approx(0.08)

@@ -91,7 +91,7 @@ exact, `alpha ≡ 1` → foreground exact.
   centre light); identical bytes for identical sizes.
 - `load_background_image(path, (w, h))` / `iter_background(path, size, fps, duration)`:
   cover centre-crop fit (never stretched). Videos resample to constant fps
-  by nearest-frame stepping (`floor(i · src_fps/fps)`), loop when shorter
+  by previous-frame-hold stepping (`floor(i · src_fps/fps)`), loop when shorter
   than the requested duration, trim when longer; the frame count is always
   exactly `ceil(fps · duration)`.
 

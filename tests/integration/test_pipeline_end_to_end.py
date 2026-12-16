@@ -49,7 +49,7 @@ def test_pipeline_end_to_end_real_modnet(tmp_path):
     bg = tmp_path / "default_studio.png"
     settings = Settings(background=BackgroundSettings(default_asset=str(bg)))
     out = tmp_path / "result.mp4"
-    report = run_pipeline(inp.path, out, settings, load_preset("cinematic"), bg)
+    report = run_pipeline(inp.path, out, settings, load_preset("cinematic"), bg, diagnostics=True)
 
     assert out.is_file()
     info = probe_video(out)
@@ -83,3 +83,8 @@ def test_pipeline_end_to_end_real_modnet(tmp_path):
     ):
         assert key in data
     assert (tmp_path / "result_diagnostics" / "before_after_0.png").is_file()
+    # Mid-frame diagnostics are captured too (frame 0 + mid), preview included.
+    diag = tmp_path / "result_diagnostics"
+    assert len(list(diag.glob("composite_frame_*.png"))) >= 2
+    assert len(list(diag.glob("refined_mask_*.png"))) >= 2
+    assert (diag / "alpha_preview.mp4").is_file()

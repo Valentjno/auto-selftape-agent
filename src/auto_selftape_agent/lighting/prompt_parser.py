@@ -147,6 +147,7 @@ _DELICATE_WORDS = {
 }
 _SUBTLE_WORDS = {
     "subtle",
+    "discreet",
     "discreta",
     "discreto",
     "slight",

@@ -231,3 +231,16 @@ def test_remove_model(tmp_path, server_url):
 
     with pytest.raises(ModelNotFoundError):
         remove_model("nope", registry_path=registry)
+
+
+def test_corrupt_install_record_is_quarantined(tmp_path):
+    from auto_selftape_agent.model_manager.downloader import _load_install_record
+
+    record = tmp_path / "installed.json"
+    record.write_text("{not json", encoding="utf-8")
+
+    assert _load_install_record(tmp_path) == {}
+    assert not record.exists()
+    quarantined = list(tmp_path.glob("installed.json.corrupt-*"))
+    assert len(quarantined) == 1
+    assert quarantined[0].read_text(encoding="utf-8") == "{not json"

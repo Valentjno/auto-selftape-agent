@@ -76,3 +76,28 @@ def test_choose_device_accepts_dict_and_none() -> None:
     assert choose_device({"device": "cpu"}, _info(True)) == "cpu"
     assert choose_device(None, _info(True)) == "cuda"
     assert choose_device(None, _info(False)) == "cpu"
+
+
+def test_choose_device_unknown_string_raises() -> None:
+    with pytest.raises(ValueError, match="unknown device"):
+        choose_device({"device": "cdu"}, _info(cuda_available=True))
+
+
+def test_probe_hardware_survives_broken_torch_import(monkeypatch: pytest.MonkeyPatch) -> None:
+    # A torch install that raises a non-ImportError at import time must not
+    # crash the diagnostic probe.
+    import importlib.abc
+
+    class _BrokenFinder(importlib.abc.MetaPathFinder):
+        def find_spec(self, name, path=None, target=None):  # noqa: ANN001, ANN201
+            if name == "torch":
+                raise RuntimeError("broken torch install")
+            return None
+
+    monkeypatch.setattr(sys, "meta_path", [_BrokenFinder(), *sys.meta_path])
+    monkeypatch.delitem(sys.modules, "torch", raising=False)
+
+    info = probe_hardware()
+
+    assert info.torch_version is None
+    assert info.cuda_available is False

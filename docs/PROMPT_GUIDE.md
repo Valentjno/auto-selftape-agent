@@ -167,7 +167,7 @@ Concepts: `rim` (incl. `rim light`), `contorno` (`luz de contorno`,
 | Form | Effect |
 |---|---|
 | negation (`no rim`, `sin rim`, `senza rim`, `no rim light`, … within 3 words before the concept) | `rim_light_strength = 0.0` |
-| subtle word in the same clause (`subtle`, `discreta/discreto`, `slight`, `ligera/ligero`, `leggera/leggero`, `lieve`, `leve`, `suave`, `delicata/delicado/delicate`, `morbida/morbido`) | `rim_light_strength = 0.08` exactly |
+| subtle word in the same clause (`subtle`, `discreet`, `discreta/discreto`, `slight`, `ligera/ligero`, `leggera/leggero`, `lieve`, `leve`, `suave`, `delicata/delicado/delicate`, `morbida/morbido`) | `rim_light_strength = 0.08` exactly |
 | mentioned otherwise | `rim_light_strength = max(current, 0.15)` |
 
 ### Shadow

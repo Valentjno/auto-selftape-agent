@@ -148,15 +148,34 @@ def load_registry(registry_path: str | Path | None = None) -> list[ModelInfo]:
     if not path.exists():
         raise FileNotFoundError(f"Model registry not found at {path}")
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    if not isinstance(data, dict):
+        raise ValueError(f"Model registry must contain a mapping: {path}")
     entries = data.get("models") or []
+    if not isinstance(entries, list):
+        raise ValueError(f"Model registry 'models' must be a list: {path}")
 
     models: list[ModelInfo] = []
-    for entry in entries:
+    for index, entry in enumerate(entries):
+        if not isinstance(entry, dict):
+            raise ValueError(f"Registry entry #{index} must be a mapping in {path}")
+        name = entry.get("name")
+        if not isinstance(name, str) or not name:
+            raise ValueError(
+                f"Registry entry #{index} missing required string field 'name' in {path}"
+            )
+        for flag in ("enabled", "verified"):
+            if flag in entry and type(entry[flag]) is not bool:
+                raise ValueError(
+                    f"Registry entry {name!r}: {flag!r} must be a boolean, "
+                    f"got {entry[flag]!r} in {path}"
+                )
         checkpoint = entry.get("checkpoint") or {}
+        if not isinstance(checkpoint, dict):
+            raise ValueError(f"Registry entry {name!r}: 'checkpoint' must be a mapping in {path}")
         url = checkpoint.get("url")
         models.append(
             ModelInfo(
-                name=str(entry["name"]),
+                name=name,
                 enabled=bool(entry.get("enabled", False)),
                 role=str(entry.get("role", "")),
                 repo=str(entry.get("repo", "")),
