@@ -18,6 +18,8 @@ recorded in the run report's `look` section. Persist changes with
 auto-selftape settings show                 # effective config + # Source: line
 auto-selftape settings set processing.max_long_edge 512
 auto-selftape settings set look.preset cinematic
+auto-selftape light show                          # friendly view of settings.look
+auto-selftape light set --direction center --intensity 80   # persists look.light_direction=frontal
 auto-selftape settings reset                # overwrite user file with packaged defaults
 ```
 

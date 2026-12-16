@@ -249,7 +249,21 @@ Full key list and semantics: [SETTINGS.md](docs/SETTINGS.md).
 | `dramatic` | 85 | directional light, strong shadows |
 | `audition` | 20 | clean background, natural light |
 
-Prompts such as *"Crea un look cinematografico professionale. Luce principale
+### Change the light in seconds — no code changes
+
+| You want | Persistent (human, saved) | This run only | Agent / Python |
+|---|---|---|---|
+| Light from the left | `auto-selftape light set --direction left` | `--prompt "key light from the left"` | `build_look(prompt="key light from the left")` |
+| Central light | `auto-selftape light set --direction center` | `--prompt "center light"` | `build_look(prompt="luce centrale")` |
+| More dramatic | `auto-selftape light set --intensity 85` | `--intensity 85` | `build_look(prompt="very dramatic, intensity 85")` |
+| Warmer light | `auto-selftape light set --kelvin 4200` | `--prompt "warm light"` | `build_look(prompt="warm light")` |
+| Swap base preset | `auto-selftape light set --preset cinematic` | `--preset cinematic` | `build_look(preset="cinematic")` |
+
+`auto-selftape light show` prints the current look. Persistent changes go to
+`config/user_settings.yaml` and apply to every later run; per-run flags and
+prompts never rewrite that file.
+
+Prompts such as *“Crea un look cinematografico professionale. Luce principale
 morbida da sinistra. Rim light calda e molto discreta. Intensità drammatica:
 60%. Non modificare la performance."* are parsed deterministically (EN/ES/IT)
 into a validated look configuration — the person is never regenerated.

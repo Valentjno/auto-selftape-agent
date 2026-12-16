@@ -451,6 +451,143 @@ def settings_reset(
 
 
 # ---------------------------------------------------------------------------
+# light: friendly front-end over settings.look (no dotted keys needed)
+# ---------------------------------------------------------------------------
+
+light_app = typer.Typer(
+    help="Show or change the persistent lighting look (settings.look). "
+    "For one-off runs use `run --preset/--intensity/--prompt` instead."
+)
+app.add_typer(light_app, name="light")
+
+_DIRECTION_ALIASES = {
+    "center": "frontal",
+    "centre": "frontal",
+    "central": "frontal",
+    "centro": "frontal",
+    "centrale": "frontal",
+}
+_LIGHT_FIELDS = (
+    "preset",
+    "dramatic_intensity",
+    "light_direction",
+    "key_light_strength",
+    "fill_light_strength",
+    "rim_light_strength",
+    "shadow_opacity",
+    "shadow_blur",
+    "spotlight_strength",
+    "vignette_strength",
+    "color_temperature_kelvin",
+    "background_blur",
+    "subject_color_match",
+)
+
+
+@light_app.command("show")
+def light_show(
+    settings_file: Annotated[
+        Path | None, typer.Option("--settings-file", help=_SETTINGS_FILE_HELP)
+    ] = None,
+) -> None:
+    """Print the effective lighting look (persistent settings). Read-only."""
+    target = _user_settings_path(settings_file)
+    try:
+        effective, source_label = _load_effective_settings(target)
+    except (ValidationError, ValueError, yaml.YAMLError, OSError) as exc:
+        _settings_fail(f"could not load settings from {target}: {exc}")
+    look = effective.look
+    table = Table(title=f"Lighting look — {source_label}")
+    table.add_column("Field")
+    table.add_column("Value")
+    for field in _LIGHT_FIELDS:
+        table.add_row(field, str(getattr(look, field)))
+    Console().print(table)
+
+
+@light_app.command("set")
+def light_set(
+    direction: Annotated[
+        str | None,
+        typer.Option(
+            "--direction",
+            help="Key-light side: left | right | frontal (alias: center) | high.",
+        ),
+    ] = None,
+    intensity: Annotated[
+        int | None, typer.Option("--intensity", help="Dramatic intensity 0-100.")
+    ] = None,
+    preset: Annotated[
+        str | None,
+        typer.Option(
+            "--preset",
+            help="Base preset (natural/professional/cinematic/dramatic/audition); "
+            "explicit --direction/--intensity/--kelvin apply on top.",
+        ),
+    ] = None,
+    kelvin: Annotated[
+        int | None, typer.Option("--kelvin", help="Colour temperature 3200-9000 (5600 = neutral).")
+    ] = None,
+    settings_file: Annotated[
+        Path | None, typer.Option("--settings-file", help=_SETTINGS_FILE_HELP)
+    ] = None,
+) -> None:
+    """Update persistent lighting settings and validate before saving.
+
+    Examples: ``light set --direction center`` (frontal),
+    ``light set --preset dramatic --intensity 85``. Invalid values exit 1
+    with a clean error and leave the settings file unchanged.
+    """
+    if direction is None and intensity is None and preset is None and kelvin is None:
+        _settings_fail("nothing to set: pass --direction, --intensity, --preset and/or --kelvin")
+    target = _user_settings_path(settings_file)
+    try:
+        effective, _source = _load_effective_settings(target)
+    except (ValidationError, ValueError, yaml.YAMLError, OSError) as exc:
+        _settings_fail(f"could not load settings from {target}: {exc}")
+
+    data = effective.model_dump()
+    look = data["look"]
+    if preset is not None:
+        from auto_selftape_agent.config import load_preset
+
+        try:
+            look = load_preset(preset).model_dump()
+        except OSError as exc:
+            _settings_fail(str(exc))
+    if direction is not None:
+        canonical = _DIRECTION_ALIASES.get(direction.strip().lower(), direction.strip().lower())
+        if canonical not in {"left", "right", "frontal", "high"}:
+            _settings_fail(
+                f"unknown direction {direction!r}; expected left, right, "
+                "frontal (alias: center) or high"
+            )
+        look["light_direction"] = canonical
+    if intensity is not None:
+        look["dramatic_intensity"] = intensity
+    if kelvin is not None:
+        look["color_temperature_kelvin"] = kelvin
+    data["look"] = look
+
+    try:
+        updated = Settings(**data)
+    except ValidationError as exc:
+        first = exc.errors()[0] if exc.errors() else {}
+        detail = first.get("msg", str(exc))
+        _settings_fail(f"invalid light value: {detail}")
+    try:
+        save_settings(updated, target)
+    except OSError as exc:
+        _settings_fail(f"could not save settings to {target}: {exc}")
+    typer.echo(
+        f"Light updated: preset={updated.look.preset} "
+        f"direction={updated.look.light_direction} "
+        f"intensity={updated.look.dramatic_intensity} "
+        f"kelvin={updated.look.color_temperature_kelvin} (written to {target})"
+    )
+
+
+# ---------------------------------------------------------------------------
 # run / demo / benchmark (Task 8)
 # ---------------------------------------------------------------------------
 

@@ -93,7 +93,11 @@ _DIRECTION_TOKENS: dict[str, str] = {}
 for _direction, _words in {
     "left": ("left", "izquierda", "esquerra", "esquerda", "sinistra"),
     "right": ("right", "derecha", "dreita", "direita", "destra"),
-    "frontal": ("frontal", "front", "fronte"),
+    # "central/centrale" (adjectives) mean frontal; bare "center/centro" nouns
+    # do NOT (they usually describe a spotlight position, e.g. "spotlight in
+    # the center" / "spotlight al centro"). The noun phrase "center light"
+    # is handled separately below.
+    "frontal": ("frontal", "front", "fronte", "central", "centrale"),
     "high": ("high", "alto", "alta", "arriba"),
 }.items():
     for _word in _words:
@@ -353,6 +357,10 @@ def parse_prompt_with_warnings(
     direction_hits = [
         (start, _DIRECTION_TOKENS[tok]) for tok, start, _ in tokens if tok in _DIRECTION_TOKENS
     ]
+    # "center light" / "centre light" (noun phrase) also means frontal.
+    for phrase in ("center light", "centre light"):
+        for match in re.finditer(_word_pattern(phrase), norm):
+            direction_hits.append((match.start(), "frontal"))
     if direction_hits:
         _set("light_direction", max(direction_hits)[1])
 

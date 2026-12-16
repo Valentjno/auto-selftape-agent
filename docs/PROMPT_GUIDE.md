@@ -109,7 +109,10 @@ parsing user text never raises.
 
 Direction words win wherever they occur, regardless of the surrounding
 noun (`key light from the left`, `luz principal desde la izquierda`,
-`luce chiave da sinistra` all map via the direction word). Last word wins.
+`luce chiave da sinistra` all map via the direction word). The adjectives `central`/`centrale` and the
+phrases `center light`/`centre light` also mean frontal — a bare
+`center`/`centro` does not (in “spotlight al centro” it describes the
+spotlight's position, not the key light). Last word wins.
 
 | Direction | Words |
 |---|---|
