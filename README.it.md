@@ -4,6 +4,15 @@ Sostituzione locale del background e relighting cinematografico per self-tape:
 elaborazione 100% locale, persona/performance/audio originali preservati,
 nessuna rigenerazione generativa.
 
+![Demo prima/dopo: footage originale (sinistra) vs. background sostituito con luce cinematografica (destra)](assets/demo-before-after.gif)
+
+*Stessa performance — cambiano solo background e illuminazione. Generata in locale
+con `bash scripts/run_demo.sh` dalla [clip demo Pexels](https://www.pexels.com/video/man-sitting-while-talking-4994144/)
+(non inclusa nel repository). Requisiti minimi onesti (misurati): Windows 11 + WSL2
+Ubuntu 24.04, Python 3.11–3.12, FFmpeg+ffprobe; GPU 6 GB consigliata (~4,6 fps @720p),
+CPU-only possibile ma ~1,5 fps (~17 min per 1 min di video), RAM 8 GB consigliata,
+disco ≥ 8 GB. Dettagli nel [README in inglese](README.md).*
+
 > [!IMPORTANT]
 > **Agent-first:** il percorso più veloce è dare il prompt qui sotto a un coding
 > agent (OpenCode, Codex, Claude Code, …). Tutti i comandi sono documentati anche

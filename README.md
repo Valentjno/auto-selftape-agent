@@ -8,6 +8,12 @@ Local AI-powered background replacement and cinematic relighting for self-tape v
 Your video never leaves your machine: the person, performance, and audio are preserved
 exactly — only the background is replaced and the lighting is graded on top.
 
+![Demo before/after: original footage (left) vs. background replaced with cinematic lighting (right)](assets/demo-before-after.gif)
+
+*Same performance — only the background and lighting change. Generated locally by
+`bash scripts/run_demo.sh` from the [Pexels demo clip](https://www.pexels.com/video/man-sitting-while-talking-4994144/)
+(not bundled in this repository).* 
+
 > [!IMPORTANT]
 > **Agent-first:** the fastest way to set this up is to hand the prompt in
 > [For coding agents](#for-coding-agents-opencode-codex-claude-code-etc) to a coding
@@ -81,13 +87,18 @@ What you should get: a working `.venv`, a verified MODNet checkpoint in
 
 ## Requirements
 
-| Requirement | Notes |
-|---|---|
-| Windows 11 host + WSL2 | Ubuntu 24.04 LTS (see [Windows setup](docs/WINDOWS_SETUP.md)) |
-| NVIDIA GPU (optional) | Reference profile: 6 GB VRAM. The Windows-installed driver is exposed to WSL — see [GPU setup](#gpu-setup) |
-| Python | `>=3.11, <3.13` (3.11 and 3.12 are CI-tested) |
-| FFmpeg + ffprobe | System packages on PATH (the installer checks and tells you how to add them) |
-| Disk | Several GB free for the venv (PyTorch wheel ≈ 770 MB) and the ~26 MB model |
+Honest minimums, measured on the reference machine (RTX 3060 Laptop 6 GB, 12 GB RAM) —
+not marketing numbers:
+
+| Requirement | Honest minimum | Reality check |
+|---|---|---|
+| Windows 11 + WSL2 | Required, Ubuntu 24.04 LTS | The only supported host path — native Windows/macOS are not supported ([Windows setup](docs/WINDOWS_SETUP.md)) |
+| Python | `>=3.11, <3.13` | 3.11 and 3.12 are CI-tested |
+| FFmpeg + ffprobe | On PATH | The installer checks; a missing `ffprobe` produces a clear, actionable error |
+| CPU | Any modern x86_64 (AVX2 helps) | CPU-only measured at **1.5 fps @ 720p** — a 1-minute clip takes ~17 minutes |
+| RAM | 8 GB recommended | App peak RSS measured ~0.9 GB; WSL + OS need the rest, 4 GB will swap |
+| GPU | Optional | NVIDIA 6 GB recommended: ~4.6 fps vs 1.5 fps on CPU — the pipeline is lighting-bound, so expect roughly 3×, not 10× |
+| Disk | ≥ 8 GB free | Measured: `.venv` 5.3 GB (CUDA PyTorch) + 26 MB model + ~20 MB of output per minute of 720p video |
 
 > [!WARNING]
 > Install the NVIDIA driver **on Windows only**. WSL uses the Windows driver
