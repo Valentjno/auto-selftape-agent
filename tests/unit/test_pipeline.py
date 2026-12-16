@@ -5,8 +5,15 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-import torch
 from PIL import Image
+
+try:  # torch is an optional extra; collection must work without it
+    import torch
+
+    _CUDA_AVAILABLE = bool(torch.cuda.is_available())
+except Exception:  # noqa: BLE001 - any broken/missing torch means "no CUDA" here
+    torch = None  # type: ignore[assignment]
+    _CUDA_AVAILABLE = False
 
 from auto_selftape_agent.lighting.config import LookConfig
 from auto_selftape_agent.rendering.pipeline import PipelineError, run_pipeline
@@ -191,7 +198,7 @@ def test_pipeline_oom_once_retries(tmp_path):
     assert adapter.max_long_edge == 384
 
 
-@pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required for device=OOM path")
+@pytest.mark.skipif(not _CUDA_AVAILABLE, reason="CUDA required for device=OOM path")
 def test_pipeline_second_oom_reloads_on_cpu(tmp_path):
     inp = _make_clip(tmp_path / "in.mp4", audio=False)
     bg = _bg(tmp_path / "bg.png")
