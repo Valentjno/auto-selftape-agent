@@ -256,7 +256,7 @@ def test_adapter_rejects_non_fp32_precision() -> None:
 def test_adapter_load_typeerror_raises_runtimeerror_weights_only_once(
     tmp_path, monkeypatch
 ) -> None:
-    import torch
+    torch = pytest.importorskip("torch", reason="torch extra not installed")
 
     ckpt = tmp_path / "fake.ckpt"
     ckpt.write_bytes(b"fake")
