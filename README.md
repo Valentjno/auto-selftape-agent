@@ -263,14 +263,12 @@ settings file. Run `auto-selftape <command> --help` for exact flags.
 
 ## How it works
 
-```text
-input video ─► ffprobe analysis ─► MODNet matting (alpha matte, hair-aware)
-            ─► alpha refinement ─► temporal stabilization (causal EMA)
-            ─► background fit (cover) + alpha compositing
-            ─► procedural lighting (shadow, spotlight, vignette, key/fill,
-               colour temperature, rim) ─► H.264 encode + original audio mux
-            ─► JSON report + diagnostics previews
-```
+![Pipeline flowchart: input frame, alpha matte, refined and stabilized alpha, composite over the default studio background, final cinematic look](assets/pipeline-flowchart.png)
+
+*Every panel is the same real demo frame after that stage — input → MODNet alpha
+matte → refined + temporally stabilized alpha → composite over `default_studio` →
+final look. The shipped video is then H.264-encoded with the original audio muxed
+back, and a JSON report is written next to it.*
 
 Safety rails are built in: one heavy model in VRAM at a time, CUDA OOM halving
 then CPU reload (recorded in the report), and an empty-mask guard that aborts
