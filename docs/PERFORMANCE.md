@@ -56,6 +56,20 @@ reduced resolution), not in the model. CPU-only runs are supported via
 the same fallback policy but were not benchmarked here — expect them
 to be substantially slower.
 
+## 4K inputs (measured)
+
+4K works end-to-end (3840×2160 synthetic clip, 10 frames, `professional`
+preset, CUDA): output is H.264 at native 3840×2160, no OOM fallbacks,
+peak RSS 2.47 GB, pipeline elapsed 26.6 s including model load (≈0.4 fps
+startup-included on this tiny sample). Backgrounds and lighting run at
+native resolution — the procedural default is generated at the input size,
+and the shipped 1920×1080 assets are cover-fitted when used directly.
+Matting inference itself stays capped by
+`processing.max_long_edge` (default 768) and is upscaled back, so edge
+sharpness at 4K is bounded by that cap unless you raise it (slower, more
+VRAM). Expect tens of minutes per minute of 4K footage on the reference
+machine: supported and lossless in structure, not fast.
+
 Reproduce:
 
 ```bash

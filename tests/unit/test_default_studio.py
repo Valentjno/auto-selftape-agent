@@ -68,6 +68,37 @@ def test_default_studio_is_dark_and_textured(tmp_path: Path) -> None:
     assert centre > corners + 25.0  # strong soft-centre falloff
 
 
+def test_default_studio_grey_centre_cleaner_than_corners(tmp_path: Path) -> None:
+    # Corrected texture placement: mottling concentrates at the borders and
+    # the centre stays clean (low local std) while remaining brightest.
+    path = tmp_path / "studio.png"
+    generate_default_studio(320, 180, path, variant="grey")
+    arr = np.asarray(Image.open(path).convert("L")).astype(np.float64)
+
+    centre_std = float(arr[78:102, 148:172].std())
+    corner_std = float(arr[0:24, 0:24].std())
+    assert centre_std < corner_std
+
+
+def test_default_studio_cream_variant_is_warm_and_darkens_at_sides(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "cream.png"
+    generate_default_studio(320, 180, path, variant="cream")
+    arr = np.asarray(Image.open(path).convert("RGB")).astype(np.float64)
+
+    centre = arr[78:102, 148:172].reshape(-1, 3).mean(axis=0)
+    corner = arr[0:24, 0:24].reshape(-1, 3).mean(axis=0)
+    assert float(arr.mean()) > 170.0  # bright cream overall
+    assert centre[0] > centre[2] + 10.0  # warm tint (R > B at centre)
+    assert float(centre.mean()) > float(corner.mean()) + 40.0  # sides darken
+
+
+def test_default_studio_unknown_variant_raises(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="unknown default studio variant"):
+        generate_default_studio(160, 120, tmp_path / "x.png", variant="plaid")
+
+
 def test_default_studio_no_pure_black_or_white_rows(tmp_path: Path) -> None:
     path = tmp_path / "studio.png"
     generate_default_studio(160, 120, path)

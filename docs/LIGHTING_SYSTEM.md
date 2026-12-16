@@ -86,9 +86,12 @@ exact, `alpha ≡ 1` → foreground exact.
 
 ## Background sources
 
-- `generate_default_studio(w, h, path)` (`compositing.background`):
-  deterministic original dark charcoal textured studio (soft radial
-  centre light); identical bytes for identical sizes.
+- `generate_default_studio(w, h, path, variant="grey")`
+  (`compositing.background`): deterministic original procedural studios at any
+  resolution — `grey` (dark charcoal textured, soft centre light, texture
+  concentrated at the edges) and `cream` (warm cream-white darkening toward
+  the sides); identical bytes for identical size+variant. Ready-made
+  1920×1080 renders are committed in `assets/backgrounds/`.
 - `load_background_image(path, (w, h))` / `iter_background(path, size, fps, duration)`:
   cover centre-crop fit (never stretched). Videos resample to constant fps
   by previous-frame-hold stepping (`floor(i · src_fps/fps)`), loop when shorter

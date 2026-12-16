@@ -215,7 +215,12 @@ print(report.device, report.frames_processed, report.warnings)
 ## Backgrounds and settings
 
 By default the original background is always replaced with `default_studio`
-(a procedurally generated dark charcoal textured studio, regenerated on demand). Persistent
+(a procedurally generated dark charcoal textured studio, regenerated on demand
+at your video's native resolution — 4K included). Two ready-made 1920×1080
+procedural variants ship in `assets/backgrounds/` (`default_studio_grey.png`
+and the warm `default_studio_cream.png`); a user file at
+`assets/backgrounds/default_studio.png` (git-ignored) overrides the generated
+default locally. Persistent
 settings live in `config/user_settings.yaml` (created from
 `config/user_settings.example.yaml`); per-run CLI flags override them for one
 run only and never rewrite the file:
