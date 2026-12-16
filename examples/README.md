@@ -12,10 +12,12 @@ Kampus Production, 3840×2160 @ 25 fps, landscape 16:9, ~10 s):
    (i.e. `examples/input/pexels-7415952-man-talking-uhd_3840_2160_25fps.mp4`).
    `examples/input/` is git-ignored so the file is never committed.
 
-Licence: <https://www.pexels.com/license/> — Pexels content is free to use
-under the Pexels Licence, but **do not redistribute** the stock file itself
+Licence: <https://www.pexels.com/license/> — © Kampus Production; Pexels
+content is free to use and modify under the Pexels Licence (attribution
+appreciated, not required), but **do not redistribute** the stock file itself
 as part of this repository. That is why the demo video is downloaded by
-you, from Pexels, and is not bundled here.
+you, from Pexels, and is not bundled here. Rights holders: preview material
+in the README will be removed promptly on request (open an issue).
 
 Check with `bash scripts/download_demo.sh`.
 

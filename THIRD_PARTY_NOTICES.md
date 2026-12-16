@@ -20,11 +20,17 @@
 
 ## Pexels demo video (not bundled)
 
-The demo clip (Pexels 7415952) is **not** part of this repository: it is
-downloaded manually from <https://www.pexels.com/video/video-of-a-man-talking-7415952/>
-under the [Pexels Licence](https://www.pexels.com/license/) and placed
-in the git-ignored `examples/input/`. No stock media is redistributed
-here.
+The demo clip (Pexels 7415952, © Kampus Production) is **not** part of this
+repository: it is downloaded manually from
+<https://www.pexels.com/video/video-of-a-man-talking-7415952/> under the
+[Pexels Licence](https://www.pexels.com/license/) and placed in the
+git-ignored `examples/input/`. The licence grants free use and modification
+for personal/commercial purposes (attribution appreciated, not required;
+see also the [Terms of Service §5–6](https://www.pexels.com/terms-of-service));
+the stock file itself is never redistributed here. Small derived previews
+of a locally processed test excerpt appear in the README for documentation.
+Removal on request: rights holders can open an issue and any such preview
+material will be taken down promptly.
 
 ## Major dependencies
 

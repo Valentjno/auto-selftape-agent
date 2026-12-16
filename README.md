@@ -192,8 +192,12 @@ auto-selftape models licenses           # licence + source per model
 
 ### Demo
 
-The demo uses a free Pexels stock clip — “Video of a Man Talking” by Kampus
-Production, native **3840×2160 @ 25 fps landscape** (the self-tape format). Per the
+The demo uses a free-to-use Pexels stock clip — “Video of a Man Talking” by
+Kampus Production (**© Kampus Production**, licensed under the
+[Pexels Licence](https://www.pexels.com/license/): free personal/commercial use
+and modification, attribution not required — credited here anyway; the file
+itself is **not** redistributed, you download it below), native
+**3840×2160 @ 25 fps landscape** (the self-tape format). Per the
 [Pexels licence](https://www.pexels.com/license/), the MP4 is **not** bundled in
 this repo — you download it once, manually, from the official page:
 
@@ -392,7 +396,7 @@ and models/videos you download stay on your machine. Details:
 - Background Matting V2 (alternative, clean-plate only) — [repository](https://github.com/PeterL1n/BackgroundMattingV2)
 - ViTMatte (optional, disabled) — [repository](https://github.com/hustvl/ViTMatte) ·
   SAM 2 (optional, disabled) — [repository](https://github.com/facebookresearch/sam2)
-- Demo video — [“Video of a Man Talking” by Kampus Production, Pexels](https://www.pexels.com/video/video-of-a-man-talking-7415952/) (3840×2160; [licence](https://www.pexels.com/license/); free to use, not bundled or redistributed)
+- Demo video (not bundled) — © Kampus Production, [“Video of a Man Talking”, Pexels 7415952](https://www.pexels.com/video/video-of-a-man-talking-7415952/) (3840×2160), used under the [Pexels Licence](https://www.pexels.com/license/) (free use and modification for personal/commercial purposes; attribution appreciated, not required; no standalone redistribution — [Terms of Service §5–6](https://www.pexels.com/terms-of-service)). Only small derived previews of a processed test excerpt appear in this README. **Removal on request:** if you are the rights holder and want any preview material removed, open an [issue](https://github.com/Valentjno/auto-selftape-agent/issues) — it will be taken down promptly.
 - [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) ·
   [Creative Commons BY 4.0](https://creativecommons.org/licenses/by/4.0/) (documentation)
 - [FFmpeg](https://ffmpeg.org/) · [PyTorch](https://pytorch.org/get-started/locally/) ·
