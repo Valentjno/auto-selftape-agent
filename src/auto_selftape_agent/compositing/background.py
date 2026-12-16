@@ -106,17 +106,13 @@ def _default_studio_array(width: int, height: int, variant: str = "grey") -> np.
         _smooth_noise(3, 7.0) + _smooth_noise(12, 9.0) + _smooth_noise(40, 11.0)
     )
     texture -= np.clip(_smooth_noise(24, 12.0), 0.0, None) * (r**3)
-    texture += (
-        rng.standard_normal((height, width)).astype(np.float32) * 2.6 * (0.3 + 0.7 * r)
-    )
+    texture += rng.standard_normal((height, width)).astype(np.float32) * 2.6 * (0.3 + 0.7 * r)
     luminance = base + 18.0 * np.tanh(texture / 18.0)
     rgb = np.clip(np.rint(luminance[:, :, None] * gains[None, None, :]), 0, 255)
     return rgb.astype(np.uint8)
 
 
-def generate_default_studio(
-    width: int, height: int, path: Path, variant: str = "grey"
-) -> Path:
+def generate_default_studio(width: int, height: int, path: Path, variant: str = "grey") -> Path:
     """Write the deterministic default-studio PNG to ``path`` (created parents).
 
     ``variant`` is ``"grey"`` (dark charcoal, the pipeline default) or
