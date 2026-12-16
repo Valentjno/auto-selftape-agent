@@ -18,6 +18,12 @@ same directional coordinate as the key light (see
 :mod:`auto_selftape_agent.lighting.key_fill`): the light-facing side gets the
 full addition, the opposite side 30% of it. Frontal light uses the constant
 factor 0.65. ``rim_light_strength == 0`` is an exact identity.
+
+When ``background_rgb`` is given (``apply_look`` always passes the graded
+background), the tint is blended 55% warm tint / 45% background ambient colour
+(mean where ``alpha < 0.1``): the rim automatically follows the chosen
+background instead of reading as a bright reflective outline on dark
+backdrops.
 """
 
 from functools import lru_cache
@@ -51,10 +57,16 @@ def _directional_factor(height: int, width: int, direction: str) -> np.ndarray:
     return (0.65 + 0.35 * u).astype(np.float32, copy=False)
 
 
-def apply_rim_light(frame_rgb: np.ndarray, alpha: np.ndarray, look: LookConfig) -> np.ndarray:
+def apply_rim_light(
+    frame_rgb: np.ndarray,
+    alpha: np.ndarray,
+    look: LookConfig,
+    background_rgb: np.ndarray | None = None,
+) -> np.ndarray:
     """Add warm rim light on the subject edge band (see module docstring).
 
-    ``rim_light_strength == 0`` -> exact copy.
+    ``rim_light_strength == 0`` -> exact copy. With ``background_rgb``, the
+    tint adapts toward the background ambient colour (see module docstring).
     """
     frame = validate_rgb("frame_rgb", frame_rgb)
     height, width = int(frame.shape[0]), int(frame.shape[1])
@@ -76,7 +88,21 @@ def apply_rim_light(frame_rgb: np.ndarray, alpha: np.ndarray, look: LookConfig) 
         core = band
     taper = np.where(core, 1.0, _RING_TAPER).astype(np.float32)
     weight = np.where(band, factor * (strength * taper), 0.0).astype(np.float32)[:, :, None]
-    graded = frame.astype(np.float32) + weight * RIM_TINT[None, None, :]
+    tint = RIM_TINT
+    if background_rgb is not None:
+        background = validate_rgb("background_rgb", background_rgb)
+        if background.shape != frame.shape:
+            raise ValueError(
+                f"background_rgb must match frame_rgb shape, got "
+                f"{background.shape} vs {frame.shape}"
+            )
+        ambient_mask = matte < 0.1
+        if bool(ambient_mask.any()):
+            ambient = background[ambient_mask].mean(axis=0, dtype=np.float64)
+        else:
+            ambient = background.reshape(-1, 3).mean(axis=0, dtype=np.float64)
+        tint = (0.55 * RIM_TINT + 0.45 * ambient).astype(np.float32)
+    graded = frame.astype(np.float32) + weight * tint[None, None, :]
     return clip_round(graded)
 
 

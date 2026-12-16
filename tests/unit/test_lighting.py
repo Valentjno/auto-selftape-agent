@@ -70,9 +70,52 @@ def test_apply_look_all_zero_is_pure_composite_exact() -> None:
         vignette_strength=0.0,
         background_blur=0.0,
         subject_color_match=0.0,
+        edge_background_blend=0.0,
         color_temperature_kelvin=5600,
     )
     np.testing.assert_array_equal(apply_look(frame, bg, alpha, look), composite(frame, bg, alpha))
+
+
+def test_apply_look_edge_blend_pulls_fringe_toward_chosen_background() -> None:
+    # Bright original frame (240) over a dark chosen background (30): plain
+    # compositing leaves a bright fringe at the soft alpha edge. With edge
+    # repair the fringe pixel is pulled toward the background colour, while
+    # fully-opaque interior and fully-transparent exterior stay exact.
+    frame = _uniform(240)
+    bg = _uniform(30)
+    alpha = np.zeros((H, W), dtype=np.float32)
+    alpha[:, 64:] = 1.0
+    alpha[:, 63] = 0.5  # single soft edge column
+    base = dict(
+        key_light_strength=0.0,
+        fill_light_strength=0.0,
+        rim_light_strength=0.0,
+        shadow_opacity=0.0,
+        spotlight_strength=0.0,
+        vignette_strength=0.0,
+        background_blur=0.0,
+        subject_color_match=0.0,
+        color_temperature_kelvin=5600,
+    )
+    plain = composite(frame, bg, alpha)
+    repaired = apply_look(frame, bg, alpha, LookConfig(edge_background_blend=1.0, **base))
+
+    assert int(repaired[H // 2, 63, 0]) < int(plain[H // 2, 63, 0])
+    assert int(repaired[H // 2, 80, 0]) == 240  # interior exact
+    assert int(repaired[H // 2, 10, 0]) == 30  # exterior exact
+
+
+def test_rim_light_tint_adapts_to_dark_background() -> None:
+    frame = _uniform(128)
+    alpha = _rect_alpha()
+    look = LookConfig(rim_light_strength=1.0, light_direction="left")
+    warm_only = apply_rim_light(frame, alpha, look)
+    adapted = apply_rim_light(frame, alpha, look, background_rgb=_uniform(30))
+
+    # Same edge pixel: bg-adapted rim is dimmer/less reflective on dark bg.
+    assert int(adapted[32, 17, 0]) < int(warm_only[32, 17, 0])
+    # Deep interior still exact.
+    np.testing.assert_array_equal(adapted[32, 64], frame[32, 64])
 
 
 def test_apply_look_kelvin_5600_identity_on_subject() -> None:

@@ -96,3 +96,9 @@ class LookConfig(BaseModel):
         le=1.0,
         description="Shift subject colours toward background ambient tone 0-1 (capped).",
     )
+    edge_background_blend: float = Field(
+        default=0.5,
+        ge=0.0,
+        le=1.0,
+        description="Blend soft edge pixels toward the chosen background 0-1.",
+    )

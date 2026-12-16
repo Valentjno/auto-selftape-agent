@@ -7,6 +7,7 @@
       -> spotlight on background
       -> vignette on background
       -> background blur
+      -> edge spill repair toward the chosen background
       -> composite subject over background
       -> subject colour match
       -> key/fill over subject
@@ -50,6 +51,7 @@ from auto_selftape_agent.lighting.key_fill import (
 from auto_selftape_agent.lighting.rim_light import apply_rim_light
 from auto_selftape_agent.lighting.shadows import apply_shadow
 from auto_selftape_agent.lighting.vignette import apply_spotlight, apply_vignette
+from auto_selftape_agent.refinement.edges import soft_edge_band
 
 _SCALED_FIELDS = (
     "key_light_strength",
@@ -104,7 +106,23 @@ def apply_look(
     if float(effective.background_blur) > 0.0:
         graded_bg = blur_background(graded_bg, float(effective.background_blur))
 
-    result = composite(frame, graded_bg, matte)
+    # Edge spill repair: semi-transparent matte-edge pixels captured from the
+    # original (often bright) room would otherwise show as a reflective
+    # fringe against a dark chosen background. Blend those pixels toward the
+    # graded background colour itself, so the border follows whichever
+    # background was selected. Interior (alpha=1) and exterior (alpha=0)
+    # pixels are untouched.
+    fg_frame = frame
+    edge_blend = float(effective.edge_background_blend)
+    if edge_blend > 0.0:
+        band = soft_edge_band(matte, width_px=4).astype(np.float32)
+        weight = (band * (1.0 - matte) * edge_blend)[:, :, None]
+        if bool((weight > 0).any()):
+            fg_frame = (
+                frame.astype(np.float32) * (1.0 - weight) + graded_bg.astype(np.float32) * weight
+            )
+
+    result = composite(fg_frame, graded_bg, matte)
     if float(effective.subject_color_match) > 0.0:
         result = match_subject_color(result, graded_bg, matte, float(effective.subject_color_match))
     if float(effective.key_light_strength) > 0.0 or float(effective.fill_light_strength) > 0.0:
@@ -116,7 +134,7 @@ def apply_look(
             result.astype(np.float32) * (1.0 - weight) + kelvin_graded.astype(np.float32) * weight
         )
     if float(effective.rim_light_strength) > 0.0:
-        result = apply_rim_light(result, matte, effective)
+        result = apply_rim_light(result, matte, effective, background_rgb=graded_bg)
     return result
 
 

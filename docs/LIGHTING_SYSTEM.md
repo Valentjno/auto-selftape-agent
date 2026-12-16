@@ -24,6 +24,7 @@
 | `light_direction` | enum | `left`/`right`/`frontal`/`high` | `left` | Direction key, rim and shadow offset follow |
 | `background_blur` | float | 0–1 | 0.0 | Gaussian blur applied to the background |
 | `subject_color_match` | float | 0–1 | 0.0 | Pull subject mean colour toward bg ambient |
+| `edge_background_blend` | float | 0–1 | 0.5 | Blend soft matte-edge pixels toward the chosen background colour (no bright fringe); rim tint also adapts toward the background |
 
 Presets (`config/presets/*.yaml`, loaded via
 `auto_selftape_agent.config.load_preset`): `natural`, `professional`
