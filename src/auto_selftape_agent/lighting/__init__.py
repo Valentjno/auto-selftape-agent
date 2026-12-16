@@ -92,21 +92,31 @@ def apply_look(
 
     effective = _effective_look(look)
 
-    graded_bg = apply_shadow(background, matte, effective)
-    graded_bg = apply_spotlight(graded_bg, effective)
-    graded_bg = apply_vignette(graded_bg, effective)
-    graded_bg = blur_background(graded_bg, float(effective.background_blur))
+    # Zero-strength stages are skipped entirely (their sub-functions would
+    # return an exact copy anyway, so this is a pure fast path).
+    graded_bg = background
+    if float(effective.shadow_opacity) > 0.0:
+        graded_bg = apply_shadow(graded_bg, matte, effective)
+    if float(effective.spotlight_strength) > 0.0:
+        graded_bg = apply_spotlight(graded_bg, effective)
+    if float(effective.vignette_strength) > 0.0:
+        graded_bg = apply_vignette(graded_bg, effective)
+    if float(effective.background_blur) > 0.0:
+        graded_bg = blur_background(graded_bg, float(effective.background_blur))
 
     result = composite(frame, graded_bg, matte)
-    result = match_subject_color(result, graded_bg, matte, float(effective.subject_color_match))
-    result = apply_key_fill(result, matte, effective)
+    if float(effective.subject_color_match) > 0.0:
+        result = match_subject_color(result, graded_bg, matte, float(effective.subject_color_match))
+    if float(effective.key_light_strength) > 0.0 or float(effective.fill_light_strength) > 0.0:
+        result = apply_key_fill(result, matte, effective)
     if float(effective.color_temperature_kelvin) != 5600.0:
         kelvin_graded = apply_kelvin_gains(result, float(effective.color_temperature_kelvin))
-        weight = matte[:, :, None].astype(np.float64)
+        weight = matte[:, :, None]
         result = clip_round(
-            result.astype(np.float64) * (1.0 - weight) + kelvin_graded.astype(np.float64) * weight
+            result.astype(np.float32) * (1.0 - weight) + kelvin_graded.astype(np.float32) * weight
         )
-    result = apply_rim_light(result, matte, effective)
+    if float(effective.rim_light_strength) > 0.0:
+        result = apply_rim_light(result, matte, effective)
     return result
 
 

@@ -13,6 +13,7 @@ falloff. Strength 0 is an exact identity for both.
 """
 
 import math
+from functools import lru_cache
 
 import numpy as np
 
@@ -24,10 +25,13 @@ _SPOTLIGHT_MAX_BRIGHTEN = 0.35
 _SPOTLIGHT_SIGMA = 0.42
 
 
+@lru_cache(maxsize=32)
 def _radial(height: int, width: int) -> np.ndarray:
-    xs = np.linspace(0.0, 1.0, width, dtype=np.float64)[None, :]
-    ys = np.linspace(0.0, 1.0, height, dtype=np.float64)[:, None]
-    return np.sqrt((2.0 * xs - 1.0) ** 2 + (2.0 * ys - 1.0) ** 2) / math.sqrt(2.0)
+    """Normalised radial coordinate (cached per frame size; read-only)."""
+    xs = np.linspace(0.0, 1.0, width, dtype=np.float32)[None, :]
+    ys = np.linspace(0.0, 1.0, height, dtype=np.float32)[:, None]
+    r = np.sqrt((2.0 * xs - 1.0) ** 2 + (2.0 * ys - 1.0) ** 2) / math.sqrt(2.0)
+    return r.astype(np.float32, copy=False)
 
 
 def apply_vignette(image_rgb: np.ndarray, look: LookConfig) -> np.ndarray:
@@ -37,8 +41,8 @@ def apply_vignette(image_rgb: np.ndarray, look: LookConfig) -> np.ndarray:
     if strength == 0.0:
         return np.array(image, copy=True)
     r = _radial(int(image.shape[0]), int(image.shape[1]))
-    factor = 1.0 - _VIGNETTE_MAX_DARKEN * strength * r**2
-    return clip_round(image.astype(np.float64) * factor[:, :, None])
+    factor = 1.0 - _VIGNETTE_MAX_DARKEN * strength * (r * r)
+    return clip_round(image.astype(np.float32) * factor[:, :, None])
 
 
 def apply_spotlight(image_rgb: np.ndarray, look: LookConfig) -> np.ndarray:
@@ -48,9 +52,9 @@ def apply_spotlight(image_rgb: np.ndarray, look: LookConfig) -> np.ndarray:
     if strength == 0.0:
         return np.array(image, copy=True)
     r = _radial(int(image.shape[0]), int(image.shape[1]))
-    glow = np.exp(-(r**2) / (2.0 * _SPOTLIGHT_SIGMA**2))
+    glow = np.exp(-(r * r) / (2.0 * _SPOTLIGHT_SIGMA**2))
     factor = 1.0 + _SPOTLIGHT_MAX_BRIGHTEN * strength * glow
-    return clip_round(image.astype(np.float64) * factor[:, :, None])
+    return clip_round(image.astype(np.float32) * factor[:, :, None])
 
 
 __all__ = ["apply_spotlight", "apply_vignette"]

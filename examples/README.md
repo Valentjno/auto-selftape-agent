@@ -38,7 +38,7 @@ output path (`outputs/demo/result.mp4`). Override the input per run with
 
 Runtime expectations (measured): on the reference machine (RTX 3060 Laptop
 6 GB, WSL2) MODNet inference is ~38 ms/frame at the default 768px long
-edge; the full 523-frame 720×1280 demo clip takes ~160 s end to end
-including lighting/compositing/encoding (~3 fps overall, lighting-bound).
+edge; the full 523-frame 720×1280 demo clip takes ~113 s end to end
+including lighting/compositing/encoding (~4.6 fps overall, lighting-bound).
 See `docs/PERFORMANCE.md` for measured numbers. CPU-only runs work but
 are much slower.

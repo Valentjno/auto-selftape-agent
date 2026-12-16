@@ -107,8 +107,8 @@ def mask_variation(alphas: Iterable[np.ndarray]) -> float:
             shape = current.shape
             pixels = int(current.size)
         if previous is not None:
-            diff = np.abs(current.astype(np.float64) - previous.astype(np.float64))
-            total += float(diff.sum())
+            diff = np.abs(current - previous)
+            total += float(diff.sum(dtype=np.float64))
             pairs += 1
         previous = current
     if pairs == 0 or pixels == 0:

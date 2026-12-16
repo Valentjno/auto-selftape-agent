@@ -327,7 +327,7 @@ def run_pipeline(
                 refined_var_pixels = int(refined_alpha.size)
             if refined_prev is not None and refined_alpha.shape == refined_prev.shape:
                 refined_var_total += float(
-                    np.abs(refined_alpha.astype(np.float64) - refined_prev.astype(np.float64)).sum()
+                    np.abs(refined_alpha - refined_prev).sum(dtype=np.float64)
                 )
                 refined_var_pairs += 1
             # References, not per-frame copies: every stage on this path
@@ -340,9 +340,7 @@ def run_pipeline(
             # by the next frame. Copies are made only at capture indices.
             refined_prev = np.asarray(refined_alpha, dtype=np.float32)
             if stable_prev is not None and stable.shape == stable_prev.shape:
-                stable_var_total += float(
-                    np.abs(stable.astype(np.float64) - stable_prev.astype(np.float64)).sum()
-                )
+                stable_var_total += float(np.abs(stable - stable_prev).sum(dtype=np.float64))
                 stable_var_pairs += 1
             stable_prev = stable
 

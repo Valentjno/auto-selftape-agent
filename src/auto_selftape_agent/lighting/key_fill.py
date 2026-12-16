@@ -8,8 +8,9 @@ pixel position and ``look.light_direction``:
 - ``left``:    ``u = 1 - 2x``        (brightest at the left edge)
 - ``right``:   ``u = 2x - 1``        (brightest at the right edge)
 - ``high``:    ``u = 1 - 2y``        (brightest at the top edge)
-- ``frontal``: ``u = 1 - r`` where ``r = sqrt((2x-1)^2 + (2y-1)^2) / sqrt(2)``
-  in ``[0, 1]`` (brightest at the frame centre)
+- ``frontal``: ``u = 1 - 2r`` where ``r = sqrt((2x-1)^2 + (2y-1)^2) / sqrt(2)``
+  in ``[0, 1]``, so ``u`` spans ``[-1, 1]`` (brightest at the frame centre,
+  darkest at the corners)
 
 The multiplicative key field is ``1 + 0.35 * key_strength * u`` -- so at full
 strength the luminance change is bounded to +/-35% (plus rounding). The field
@@ -38,6 +39,7 @@ raise R and lower B; cooler targets do the opposite.
 """
 
 import math
+from functools import lru_cache
 
 import numpy as np
 
@@ -64,10 +66,16 @@ def kelvin_to_gains(kelvin: float) -> tuple[float, float, float]:
     return tuple(float(min(1.5, max(0.5, g))) for g in gains)  # type: ignore[return-value]
 
 
+@lru_cache(maxsize=32)
 def _directional_field(height: int, width: int, direction: str) -> np.ndarray:
-    """Directional coordinate ``u`` in [-1, 1] (frontal: [-1, 1] via 1-2r)."""
-    xs = np.linspace(0.0, 1.0, width, dtype=np.float64)[None, :]
-    ys = np.linspace(0.0, 1.0, height, dtype=np.float64)[:, None]
+    """Directional coordinate ``u`` in [-1, 1] (frontal: [-1, 1] via 1-2r).
+
+    Cached per (height, width, direction): the field depends only on frame
+    geometry, and callers must treat the returned array as read-only (it is
+    only ever read into new temporaries).
+    """
+    xs = np.linspace(0.0, 1.0, width, dtype=np.float32)[None, :]
+    ys = np.linspace(0.0, 1.0, height, dtype=np.float32)[:, None]
     if direction == "left":
         return np.broadcast_to(1.0 - 2.0 * xs, (height, width)).copy()
     if direction == "right":
@@ -76,7 +84,7 @@ def _directional_field(height: int, width: int, direction: str) -> np.ndarray:
         return np.broadcast_to(1.0 - 2.0 * ys, (height, width)).copy()
     if direction == "frontal":
         r = np.sqrt((2.0 * xs - 1.0) ** 2 + (2.0 * ys - 1.0) ** 2) / math.sqrt(2.0)
-        return 1.0 - 2.0 * r
+        return (1.0 - 2.0 * r).astype(np.float32, copy=False)
     raise ValueError(f"unknown light_direction {direction!r}")
 
 
@@ -94,7 +102,7 @@ def apply_key_fill(frame_rgb: np.ndarray, alpha: np.ndarray, look: LookConfig) -
     if key == 0.0 and fill == 0.0:
         return np.array(frame, copy=True)
 
-    graded = frame.astype(np.float64)
+    graded = frame.astype(np.float32)
     if key != 0.0:
         u = _directional_field(height, width, str(look.light_direction))
         factor = 1.0 + matte * (KEY_AMPLITUDE * key * u)
@@ -107,11 +115,11 @@ def apply_key_fill(frame_rgb: np.ndarray, alpha: np.ndarray, look: LookConfig) -
 
 def apply_kelvin_gains(image_rgb: np.ndarray, kelvin: float) -> np.ndarray:
     """Multiply an image by :func:`kelvin_to_gains`; 5600 K is exact identity."""
+    arr = validate_rgb("image_rgb", image_rgb)
     gains = kelvin_to_gains(kelvin)
     if gains == (1.0, 1.0, 1.0):
-        return np.array(image_rgb, copy=True)
-    arr = validate_rgb("image_rgb", image_rgb)
-    return clip_round(arr.astype(np.float64) * np.array(gains)[None, None, :])
+        return np.array(arr, copy=True)
+    return clip_round(arr.astype(np.float32) * np.array(gains, dtype=np.float32)[None, None, :])
 
 
 __all__ = ["apply_key_fill", "apply_kelvin_gains", "kelvin_to_gains"]

@@ -50,23 +50,23 @@ def match_subject_color(
     if strength == 0.0:
         return np.array(frame, copy=True)
 
-    frame_f = frame.astype(np.float64)
-    background_f = background.astype(np.float64)
+    frame_f = frame.astype(np.float32)
+    background_f = background.astype(np.float32)
 
     ambient_mask = matte < 0.1
     if bool(ambient_mask.any()):
-        ambient = background_f[ambient_mask].mean(axis=0)
+        ambient = background_f[ambient_mask].mean(axis=0, dtype=np.float64)
     else:
-        ambient = background_f.reshape(-1, 3).mean(axis=0)
+        ambient = background_f.reshape(-1, 3).mean(axis=0, dtype=np.float64)
 
     subject_mask = matte > 0.9
     if not bool(subject_mask.any()):
         subject_mask = matte > 0.5
     if not bool(subject_mask.any()):
         return np.array(frame, copy=True)
-    subject = frame_f[subject_mask].mean(axis=0)
+    subject = frame_f[subject_mask].mean(axis=0, dtype=np.float64)
 
-    delta = np.clip(ambient - subject, -MAX_SHIFT, MAX_SHIFT) * strength
+    delta = (np.clip(ambient - subject, -MAX_SHIFT, MAX_SHIFT) * strength).astype(np.float32)
     return clip_round(frame_f + matte[:, :, None] * delta[None, None, :])
 
 

@@ -135,7 +135,7 @@ auto-selftape benchmark [--input P] [--frames N]   # default 60
 ## Performance Notes
 
 Measured on an RTX 3060 Laptop 6 GB: MODNet ≈ 38 ms/frame (219 MB peak
-VRAM); full pipeline ≈ 3 fps at 720×1280 (lighting-bound, not
+VRAM); full pipeline ≈ 4.6 fps at 720×1280 (lighting-bound, not
 model-bound). Honest numbers and reproduction commands:
 `docs/PERFORMANCE.md`.
 

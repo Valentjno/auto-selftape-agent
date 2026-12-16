@@ -35,8 +35,16 @@ def validate_alpha(alpha: np.ndarray, height: int, width: int) -> np.ndarray:
 
 
 def clip_round(values: np.ndarray) -> np.ndarray:
-    """Round to nearest (banker's rounding via ``np.rint``) and clip to uint8."""
-    return np.clip(np.rint(values), 0, 255).astype(np.uint8)
+    """Round to nearest (banker's rounding via ``np.rint``) and clip to uint8.
+
+    Works in float32 (pixel values are exact in float32 up to 2**24) and
+    never mutates the caller's array: a float32 working copy is rounded and
+    clipped in place before the final uint8 cast.
+    """
+    arr = np.array(values, dtype=np.float32, copy=True)
+    np.rint(arr, out=arr)
+    np.clip(arr, 0.0, 255.0, out=arr)
+    return arr.astype(np.uint8, copy=False)
 
 
 def composite(frame_rgb: np.ndarray, background_rgb: np.ndarray, alpha: np.ndarray) -> np.ndarray:
@@ -57,10 +65,15 @@ def composite(frame_rgb: np.ndarray, background_rgb: np.ndarray, alpha: np.ndarr
     height, width = int(frame.shape[0]), int(frame.shape[1])
     matte = validate_alpha(alpha, height, width)
 
+    # In-place on the owned float32 copies (astype always copies from uint8
+    # inputs): out = a*fg + (1-a)*bg without extra full-frame temporaries.
     fg = frame.astype(np.float32)
     bg = background.astype(np.float32)
     a = matte[:, :, None]
-    return clip_round(a * fg + (1.0 - a) * bg)
+    bg *= 1.0 - a
+    fg *= a
+    fg += bg
+    return clip_round(fg)
 
 
 __all__ = ["clip_round", "composite", "validate_alpha", "validate_rgb"]

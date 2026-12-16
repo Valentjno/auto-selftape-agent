@@ -206,6 +206,9 @@ def test_rim_light_only_near_edge_band() -> None:
     edge_px = out[32, 17].astype(int)
     assert int(edge_px[0]) > 100
     assert int(edge_px[0]) >= int(edge_px[2])
+    # Directional: the light-facing (left) edge gets more rim than the
+    # symmetric right edge — a flipped directional factor would fail this.
+    assert int(out[32, 17, 0]) > int(out[32, 110, 0])
     # Deep interior: unchanged exactly.
     np.testing.assert_array_equal(out[32, 64], frame[32, 64])
     np.testing.assert_array_equal(out[20:44, 48:80], frame[20:44, 48:80])

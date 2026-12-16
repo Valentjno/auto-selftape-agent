@@ -25,8 +25,8 @@ checkpoint — same order, run-to-run jitter.)
 | Metric | Measured |
 |---|---|
 | Frames processed | 60 |
-| Elapsed | 19.7–20.0 s |
-| **Processed fps** | **≈ 3.0 fps** (~330 ms/frame end-to-end) |
+| Elapsed | 15.7 s |
+| **Processed fps** | **≈ 3.8 fps** (~262 ms/frame end-to-end) |
 | Mask variation (refined) | 0.0125 (first 60 frames) |
 | Empty-mask ratio | 0.0 |
 
@@ -37,7 +37,7 @@ The complete 20.92 s / 523-frame Pexels clip at 720×1280:
 | Metric | Measured |
 |---|---|
 | Frames processed | 523 |
-| Pipeline elapsed (report) | 159.9 s (**3.27 fps**) |
+| Pipeline elapsed (report) | 112.7 s (**4.64 fps**) |
 | Refined mask variation | 0.009205 |
 | Stabilized mask variation | 0.007116 (−22.7% vs refined) |
 | Empty-mask ratio | 0.0 |
@@ -45,13 +45,16 @@ The complete 20.92 s / 523-frame Pexels clip at 720×1280:
 
 ## Interpretation
 
-End-to-end throughput (~3 fps) is dominated **not** by MODNet
+End-to-end throughput (~3.8–4.6 fps) is dominated **not** by MODNet
 (~38 ms/frame) but by the per-frame procedural lighting/compositing in
 `apply_look` at full 720×1280 resolution plus video encode/decode.
-Optimisation headroom therefore sits in the lighting stage (or in
-processing at reduced resolution), not in the model. CPU-only runs are
-supported via the same fallback policy but were not benchmarked here —
-expect them to be substantially slower.
+A float32/cache optimisation pass on the lighting stage (float32 math
+throughout, cached directional/radial fields, zero-strength stage
+skipping) improved full-demo throughput from 3.27 to 4.64 fps.
+Further headroom sits in the lighting stage (or in processing at
+reduced resolution), not in the model. CPU-only runs are supported via
+the same fallback policy but were not benchmarked here — expect them
+to be substantially slower.
 
 Reproduce:
 

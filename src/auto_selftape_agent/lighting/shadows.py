@@ -81,8 +81,8 @@ def apply_shadow(background_rgb: np.ndarray, alpha: np.ndarray, look: LookConfig
                 / 255.0
             )
 
-    shadow_map = shifted.astype(np.float64) * (1.0 - matte.astype(np.float64))
-    graded = background.astype(np.float64) * (1.0 - opacity * shadow_map[:, :, None])
+    shadow_map = shifted * (1.0 - matte)
+    graded = background.astype(np.float32) * (1.0 - opacity * shadow_map[:, :, None])
     return clip_round(graded)
 
 
